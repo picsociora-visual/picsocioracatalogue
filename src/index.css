@@ -1,8 +1,27 @@
 @import "tailwindcss";
 
-@theme {
-  --color-light: #ffffff --color-dark: #000000;
+/* Only the Light weight is bundled, so every SF UI weight renders as Light. */
+@font-face {
+  font-family: "SF UI Display";
+  src: url("/SFUIDisplay-Light.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
 }
+
+@theme {
+  --color-light: #ffffff;
+  --color-dark: #000000;
+  --color-paper: #f3f2ee;
+
+  --font-sans: "SF UI Display", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Courier New", Courier, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
 ::-webkit-scrollbar {
   width: 0;
 }
