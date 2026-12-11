@@ -1,121 +1,60 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-
-const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
-
-const cx = (...parts) => parts.filter(Boolean).join(' ');
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
 const SAMPLES = 720;
+const FINE_SAMPLES = SAMPLES * 8;
 const FRONT_GROW = 0.3;
 const BACK_SHRINK = 0.45;
-const BACK_DIM = 0.55;
 const INTRO_SPREAD = 1.3;
 const INTRO_FADE = 0.45;
 const DRAG_THRESHOLD = 5;
 
-function generateEllipsePath(cx, cy, rx, ry) {
-  return `M ${cx - rx} ${cy} A ${rx} ${ry} 0 1 0 ${cx + rx} ${cy} A ${rx} ${ry} 0 1 0 ${cx - rx} ${cy}`;
-}
-
-function generateCirclePath(cx, cy, r) {
-  return generateEllipsePath(cx, cy, r, r);
-}
-
-function generateSquarePath(cx, cy, size) {
-  const h = size / 2;
-  return `M ${cx - h} ${cy - h} L ${cx + h} ${cy - h} L ${cx + h} ${cy + h} L ${cx - h} ${cy + h} Z`;
-}
-
-function generateRectanglePath(cx, cy, w, h) {
-  const hw = w / 2;
-  const hh = h / 2;
-  return `M ${cx - hw} ${cy - hh} L ${cx + hw} ${cy - hh} L ${cx + hw} ${cy + hh} L ${cx - hw} ${cy + hh} Z`;
-}
-
-function generateTrianglePath(cx, cy, size) {
-  const height = (size * Math.sqrt(3)) / 2;
-  const hs = size / 2;
-  return `M ${cx} ${cy - height / 1.5} L ${cx + hs} ${cy + height / 3} L ${cx - hs} ${cy + height / 3} Z`;
-}
-
-function generateStarPath(cx, cy, outerR, innerR, points) {
-  const step = Math.PI / points;
-  let path = '';
-  for (let i = 0; i < 2 * points; i++) {
-    const r = i % 2 === 0 ? outerR : innerR;
-    const angle = i * step - Math.PI / 2;
-    const x = cx + r * Math.cos(angle);
-    const y = cy + r * Math.sin(angle);
-    path += i === 0 ? `M ${x} ${y}` : ` L ${x} ${y}`;
-  }
-  return path + ' Z';
-}
-
-function generateHeartPath(cx, cy, size) {
-  const s = size / 30;
-  return `M ${cx} ${cy + 12 * s} C ${cx - 20 * s} ${cy - 5 * s}, ${cx - 12 * s} ${cy - 18 * s}, ${cx} ${cy - 8 * s} C ${cx + 12 * s} ${cy - 18 * s}, ${cx + 20 * s} ${cy - 5 * s}, ${cx} ${cy + 12 * s}`;
-}
-
-function generateInfinityPath(cx, cy, w, h) {
-  const hw = w / 2;
-  const hh = h / 2;
-  return `M ${cx} ${cy} C ${cx + hw * 0.5} ${cy - hh}, ${cx + hw} ${cy - hh}, ${cx + hw} ${cy} C ${cx + hw} ${cy + hh}, ${cx + hw * 0.5} ${cy + hh}, ${cx} ${cy} C ${cx - hw * 0.5} ${cy + hh}, ${cx - hw} ${cy + hh}, ${cx - hw} ${cy} C ${cx - hw} ${cy - hh}, ${cx - hw * 0.5} ${cy - hh}, ${cx} ${cy}`;
-}
-
-function generateWavePath(cx, cy, w, amplitude, waves) {
-  const pts = [];
-  const segs = waves * 20;
-  const hw = w / 2;
-  for (let i = 0; i <= segs; i++) {
-    const x = cx - hw + (w * i) / segs;
-    const y = cy + Math.sin((i / segs) * waves * 2 * Math.PI) * amplitude;
-    pts.push(i === 0 ? `M ${x} ${y}` : `L ${x} ${y}`);
-  }
-  for (let i = segs; i >= 0; i--) {
-    const x = cx - hw + (w * i) / segs;
-    const y = cy - Math.sin((i / segs) * waves * 2 * Math.PI) * amplitude;
-    pts.push(`L ${x} ${y}`);
-  }
-  return pts.join(' ') + ' Z';
-}
-
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-
-const toCssLength = value => (typeof value === 'number' ? `${value}px` : value);
 
 const wrapSigned = value => value - Math.round(value);
 
-const cubicBezier = (x1, y1, x2, y2) => {
-  const sample = (a1, a2, t) => ((1 - 3 * a2 + 3 * a1) * t + (3 * a2 - 6 * a1)) * t * t + 3 * a1 * t;
-  const slope = (a1, a2, t) => 3 * (1 - 3 * a2 + 3 * a1) * t * t + 2 * (3 * a2 - 6 * a1) * t + 3 * a1;
-  return x => {
-    if (x <= 0 || x >= 1) return x;
-    let t = x;
-    for (let i = 0; i < 8; i++) {
-      const s = slope(x1, x2, t);
-      if (Math.abs(s) < 1e-6) break;
-      t = clamp(t - (sample(x1, x2, t) - x) / s, 0, 1);
-    }
-    return sample(y1, y2, t);
-  };
-};
-
-const EASINGS = {
-  linear: t => t,
-  easeIn: cubicBezier(0.42, 0, 1, 1),
-  easeOut: cubicBezier(0, 0, 0.58, 1),
-  easeInOut: cubicBezier(0.42, 0, 0.58, 1)
-};
-
 const easeOutQuint = t => 1 - Math.pow(1 - t, 5);
 
-const estimateAspect = ({ shape, radiusX, radiusY, radius, itemSize }) => {
-  const wide = shape === 'ellipse' || shape === 'rectangle' || shape === 'infinity' || shape === 'wave';
-  const w = (wide ? radiusX : radius) * 2 + itemSize * 1.6;
-  const h = (wide ? radiusY : radius) * 2 + itemSize * 1.6;
-  return w > 0 && h > 0 ? w / h : 1;
+const toCssLength = value => (typeof value === 'number' ? `${value}px` : value);
+
+// Points spaced evenly by arc length around a rotated ellipse centred on (0, 0).
+// Starts at the left edge and runs left → bottom → right → top.
+const sampleEllipse = (rx, ry, rotationDeg) => {
+  const angle = (rotationDeg * Math.PI) / 180;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const pointAt = t => {
+    const px = -rx * Math.cos(t);
+    const py = ry * Math.sin(t);
+    return [px * cos - py * sin, px * sin + py * cos];
+  };
+
+  const fine = [];
+  const cumulative = new Float64Array(FINE_SAMPLES + 1);
+  for (let j = 0; j <= FINE_SAMPLES; j++) {
+    fine.push(pointAt((j / FINE_SAMPLES) * Math.PI * 2));
+    if (j > 0) {
+      const [ax, ay] = fine[j - 1];
+      const [bx, by] = fine[j];
+      cumulative[j] = cumulative[j - 1] + Math.hypot(bx - ax, by - ay);
+    }
+  }
+  const length = cumulative[FINE_SAMPLES];
+  if (!(length > 0)) return null;
+
+  const lut = new Float32Array(SAMPLES * 2);
+  let j = 0;
+  for (let i = 0; i < SAMPLES; i++) {
+    const target = (i / SAMPLES) * length;
+    while (j < FINE_SAMPLES - 1 && cumulative[j + 1] < target) j++;
+    const span = cumulative[j + 1] - cumulative[j];
+    const f = span > 0 ? (target - cumulative[j]) / span : 0;
+    lut[i * 2] = fine[j][0] + (fine[j + 1][0] - fine[j][0]) * f;
+    lut[i * 2 + 1] = fine[j][1] + (fine[j + 1][1] - fine[j][1]) * f;
+  }
+  return { lut, length };
 };
 
-const createEngine = (root, config, setAspect) => {
+const createEngine = (root, config) => {
   const query = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   const st = {
     lut: null,
@@ -129,7 +68,6 @@ const createEngine = (root, config, setAspect) => {
     scale: 0,
     size: 0,
     items: [],
-    strokes: [],
     lap: 0,
     manual: 0,
     glide: 0,
@@ -140,51 +78,35 @@ const createEngine = (root, config, setAspect) => {
     hoverIndex: -1,
     suppressUntil: 0,
     introStart: -1,
-    introDone: !config.current.intro,
+    introDone: false,
     visible: typeof IntersectionObserver === 'undefined',
     reduced: !!query?.matches,
     raf: 0,
     last: 0,
     destroyed: false
   };
-  st.speed = st.reduced || config.current.paused ? 0 : 1;
+  st.speed = st.reduced ? 0 : 1;
 
   const collect = () => {
     st.items = Array.from(root.querySelectorAll('[data-orbit-item]')).map(el => ({ el, t: '', o: '', z: '' }));
-    st.strokes = Array.from(root.querySelectorAll('[data-orbit-stroke]'));
   };
 
   const build = () => {
     const cfg = config.current;
-    const path = root.querySelector('[data-orbit-path]');
-    let length = 0;
-    try {
-      length = path ? path.getTotalLength() : 0;
-    } catch {
-      length = 0;
-    }
-    if (!path || !length || !isFinite(length)) {
+    const sampled = sampleEllipse(cfg.radiusX, cfg.radiusY, cfg.rotation);
+    if (!sampled) {
       st.lut = null;
       return;
     }
-    const lut = new Float32Array(SAMPLES * 2);
-    const angle = (cfg.rotation * Math.PI) / 180;
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    const origin = cfg.baseWidth / 2;
+    const { lut, length } = sampled;
     let x0 = Infinity;
     let x1 = -Infinity;
     let y0 = Infinity;
     let y1 = -Infinity;
     let front = 0;
     for (let i = 0; i < SAMPLES; i++) {
-      const point = path.getPointAtLength((i / SAMPLES) * length);
-      const dx = point.x - origin;
-      const dy = point.y - origin;
-      const x = origin + dx * cos - dy * sin;
-      const y = origin + dx * sin + dy * cos;
-      lut[i * 2] = x;
-      lut[i * 2 + 1] = y;
+      const x = lut[i * 2];
+      const y = lut[i * 2 + 1];
       x0 = Math.min(x0, x);
       x1 = Math.max(x1, x);
       y0 = Math.min(y0, y);
@@ -197,58 +119,22 @@ const createEngine = (root, config, setAspect) => {
     st.yMid = (y0 + y1) / 2;
     st.yHalf = Math.max(1e-3, (y1 - y0) / 2);
     const depth = clamp(cfg.depth, 0, 1);
-    const margin = (cfg.itemSize / 2) * (1 + depth * FRONT_GROW) * Math.max(1, cfg.hoverScale) + 2;
+    const margin =
+      (cfg.itemSize / 2) * (1 + depth * FRONT_GROW) * Math.max(1, cfg.hoverScale) + cfg.maxOffset * cfg.itemSize + 2;
     st.bbox = [x0 - margin, y0 - margin, x1 + margin, y1 + margin];
-    setAspect((x1 - x0 + margin * 2) / (y1 - y0 + margin * 2));
   };
 
   const layout = () => {
-    const cfg = config.current;
     st.width = root.clientWidth;
     st.height = root.clientHeight;
     if (!st.lut) return;
     const [bx0, by0, bx1, by1] = st.bbox;
     const scale = Math.min(st.width / (bx1 - bx0), st.height / (by1 - by0));
     st.scale = scale > 0 && isFinite(scale) ? scale : 0;
-    st.size = cfg.itemSize * st.scale;
+    st.size = config.current.itemSize * st.scale;
     for (const it of st.items) {
       it.el.style.width = `${st.size}px`;
       it.el.style.height = `${st.size}px`;
-    }
-    if (!st.scale) return;
-    const vw = st.width / st.scale;
-    const vh = st.height / st.scale;
-    const cx = (bx0 + bx1) / 2;
-    const cy = (by0 + by1) / 2;
-    root.querySelectorAll('[data-orbit-svg]').forEach(svg => {
-      svg.setAttribute('viewBox', `${cx - vw / 2} ${cy - vh / 2} ${vw} ${vh}`);
-    });
-    const clip = root.querySelector('[data-orbit-clip]');
-    if (clip) {
-      clip.setAttribute('x', String(cx - vw));
-      clip.setAttribute('y', String(st.yMid));
-      clip.setAttribute('width', String(vw * 2));
-      clip.setAttribute('height', String(vh * 2));
-    }
-    for (const stroke of st.strokes) {
-      stroke.style.strokeWidth = String(cfg.pathWidth / st.scale);
-    }
-    applyDash(1);
-  };
-
-  const applyDash = reveal => {
-    const cfg = config.current;
-    const dash = cfg.pathDash > 0 && st.scale ? cfg.pathDash / st.scale : 0;
-    for (const stroke of st.strokes) {
-      if (reveal < 1 && !dash) {
-        stroke.style.strokeDasharray = `${st.length} ${st.length}`;
-        stroke.style.strokeDashoffset = String(st.length * (1 - reveal));
-        stroke.style.opacity = '';
-      } else {
-        stroke.style.strokeDasharray = dash ? `${dash} ${dash * 1.6}` : '';
-        stroke.style.strokeDashoffset = '';
-        stroke.style.opacity = reveal < 1 ? String(reveal) : '';
-      }
     }
   };
 
@@ -261,24 +147,10 @@ const createEngine = (root, config, setAspect) => {
     return [lut[i0 * 2] + (lut[i1 * 2] - lut[i0 * 2]) * t, lut[i0 * 2 + 1] + (lut[i1 * 2 + 1] - lut[i0 * 2 + 1]) * t];
   };
 
-  const heading = u => {
-    const a = sample(u - 2 / SAMPLES);
-    const b = sample(u + 2 / SAMPLES);
-    return (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
-  };
+  const progress = () => st.lap + st.manual;
 
-  const progress = () => {
-    const cfg = config.current;
-    const ease = EASINGS[cfg.easing] || EASINGS.linear;
-    const whole = Math.floor(st.lap);
-    return (whole + ease(st.lap - whole)) * (cfg.direction === 'reverse' ? -1 : 1) + st.manual;
-  };
-
-  const offsetOf = (index, count) => {
-    const cfg = config.current;
-    if (cfg.fill) return index / Math.max(1, count);
-    return (-index * cfg.itemSize * 1.3) / Math.max(1, st.length);
-  };
+  // Items are spread evenly around the whole ellipse.
+  const offsetOf = (index, count) => index / Math.max(1, count);
 
   const write = (it, key, prop, value) => {
     if (it[key] !== value) {
@@ -303,32 +175,27 @@ const createEngine = (root, config, setAspect) => {
     const appear = introRunning ? clamp(elapsed / INTRO_FADE, 0, 1) : 1;
     for (let i = 0; i < count; i++) {
       const it = st.items[i];
+      const offset = cfg.offsets[i];
       let u = p + offsetOf(i, count);
       if (introRunning) u = st.front + wrapSigned(u - st.front) * spread;
       const [x, y] = sample(u);
       const d = clamp((y - st.yMid) / st.yHalf, -1, 1);
       const w = (d + 1) / 2;
       let scale = 1 + depth * (FRONT_GROW * w - BACK_SHRINK * (1 - w));
-      let opacity = 1 - depth * BACK_DIM * (1 - w);
+      let opacity = 1;
       if (introRunning) {
         scale *= 0.7 + 0.3 * appear;
-        opacity *= appear * appear * (3 - 2 * appear);
+        opacity = appear * appear * (3 - 2 * appear);
       }
-      const sx = (x - cx) * st.scale + st.width / 2 - half;
-      const sy = (y - cy) * st.scale + st.height / 2 - half;
-      const rot = cfg.alignToPath ? heading(u) : 0;
+      // The random offset is scaled by the intro spread so items still fan out from one point.
+      const sx = (x - cx + offset.x * cfg.itemSize * spread) * st.scale + st.width / 2 - half;
+      const sy = (y - cy + offset.y * cfg.itemSize * spread) * st.scale + st.height / 2 - half;
       let z = depth > 0 ? (d <= 0 ? 10 + Math.round((d + 1) * 80) : 110 + Math.round(d * 80)) : 1;
       if (i === st.hoverIndex) z += 200;
-      write(
-        it,
-        't',
-        'transform',
-        `translate3d(${sx.toFixed(2)}px, ${sy.toFixed(2)}px, 0px)${rot ? ` rotate(${rot.toFixed(2)}deg)` : ''} scale(${scale.toFixed(4)})`
-      );
+      write(it, 't', 'transform', `translate3d(${sx.toFixed(2)}px, ${sy.toFixed(2)}px, 0px) scale(${scale.toFixed(4)})`);
       write(it, 'o', 'opacity', opacity > 0.999 ? '' : opacity.toFixed(3));
       write(it, 'z', 'zIndex', String(z));
     }
-    if (introRunning) applyDash(easeOutQuint(clamp(elapsed / INTRO_SPREAD, 0, 1)));
   };
 
   const frame = now => {
@@ -339,10 +206,10 @@ const createEngine = (root, config, setAspect) => {
     st.last = now;
     let busy = false;
     if (st.lut && st.scale && st.introStart === -1 && !st.introDone && st.visible) {
-      if (cfg.intro && !st.reduced) {
-        st.introStart = now;
-      } else {
+      if (st.reduced) {
         st.introDone = true;
+      } else {
+        st.introStart = now;
       }
       root.removeAttribute('data-intro');
     }
@@ -350,12 +217,11 @@ const createEngine = (root, config, setAspect) => {
       if ((now - st.introStart) / 1000 >= INTRO_SPREAD) {
         st.introStart = -2;
         st.introDone = true;
-        applyDash(1);
       } else {
         busy = true;
       }
     }
-    const want = cfg.paused || st.reduced ? 0 : st.hovered ? clamp(cfg.hoverSpeed, 0, 1) : 1;
+    const want = st.reduced ? 0 : st.hovered ? clamp(cfg.hoverSpeed, 0, 1) : 1;
     if (st.speed !== want) {
       st.speed += (want - st.speed) * (1 - Math.exp(-dt / 0.35));
       if (Math.abs(st.speed - want) < 0.002) st.speed = want;
@@ -441,9 +307,7 @@ const createEngine = (root, config, setAspect) => {
   };
 
   const onDown = e => {
-    const cfg = config.current;
-    if (!cfg.draggable || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    if (e.target instanceof Element && e.target.closest('[data-orbit-center]')) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     const [x, y] = local(e);
     st.drag = { id: e.pointerId, x, y, active: false, samples: [], rate: dragRate(), anchor: 0, manual: 0 };
   };
@@ -466,7 +330,9 @@ const createEngine = (root, config, setAspect) => {
       st.glide = 0;
       try {
         root.setPointerCapture(e.pointerId);
-      } catch {}
+      } catch {
+        // The pointer may already be gone; dragging still works without capture.
+      }
       root.setAttribute('data-dragging', '');
     }
     if (d.rate) st.manual = d.manual + (along - d.anchor) / d.rate;
@@ -484,7 +350,9 @@ const createEngine = (root, config, setAspect) => {
     root.removeAttribute('data-dragging');
     try {
       root.releasePointerCapture(e.pointerId);
-    } catch {}
+    } catch {
+      // Capture was already released by the browser.
+    }
     const now = performance.now();
     st.suppressUntil = now + 400;
     const s = d.samples;
@@ -499,13 +367,6 @@ const createEngine = (root, config, setAspect) => {
   const onUp = e => endDrag(e, false);
   const onCancel = e => endDrag(e, true);
 
-  const activate = index => {
-    const cfg = config.current;
-    if (index < 0) return;
-    if (cfg.clickToFront) bringToFront(index);
-    cfg.onItemClick?.(index, cfg.sources[index]);
-  };
-
   const onClick = e => {
     if (performance.now() < st.suppressUntil) {
       e.preventDefault();
@@ -513,21 +374,21 @@ const createEngine = (root, config, setAspect) => {
       st.suppressUntil = 0;
       return;
     }
-    activate(itemIndex(e.target));
+    bringToFront(itemIndex(e.target));
   };
 
-  const onKey = e => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    const index = itemIndex(e.target);
-    if (index < 0) return;
-    e.preventDefault();
-    activate(index);
-  };
-
-  const onFocus = e => {
-    const index = itemIndex(e.target);
-    if (index >= 0 && config.current.clickToFront && e.target instanceof Element && e.target.matches(':focus-visible'))
-      bringToFront(index);
+  // Scrolling the page turns the orbit: scrollPerTurn pixels = one full lap.
+  let lastScroll = window.scrollY;
+  const onScroll = () => {
+    const y = window.scrollY;
+    const delta = y - lastScroll;
+    lastScroll = y;
+    const perTurn = config.current.scrollPerTurn;
+    if (!delta || !(perTurn > 0)) return;
+    st.seek = null;
+    st.glide = 0;
+    st.manual += delta / perTurn;
+    wake();
   };
 
   const onMotion = () => {
@@ -544,8 +405,7 @@ const createEngine = (root, config, setAspect) => {
   root.addEventListener('pointercancel', onCancel);
   root.addEventListener('lostpointercapture', onCancel);
   root.addEventListener('click', onClick);
-  root.addEventListener('keydown', onKey);
-  root.addEventListener('focusin', onFocus);
+  window.addEventListener('scroll', onScroll, { passive: true });
   query?.addEventListener?.('change', onMotion);
 
   let resizeObserver = null;
@@ -596,8 +456,7 @@ const createEngine = (root, config, setAspect) => {
     root.removeEventListener('pointercancel', onCancel);
     root.removeEventListener('lostpointercapture', onCancel);
     root.removeEventListener('click', onClick);
-    root.removeEventListener('keydown', onKey);
-    root.removeEventListener('focusin', onFocus);
+    window.removeEventListener('scroll', onScroll);
     query?.removeEventListener?.('change', onMotion);
     document.removeEventListener('visibilitychange', onVisibility);
     window.removeEventListener('resize', wake);
@@ -608,115 +467,54 @@ const createEngine = (root, config, setAspect) => {
   return { refresh, wake, destroy };
 };
 
+const NO_OFFSET = { x: 0, y: 0 };
+
+/**
+ * Images spinning around a tilted ellipse, stacked front-to-back.
+ *
+ * Each image: { src, alt, ratio?, offset? }
+ * - ratio: width / height to crop the image to; omit to keep its own shape.
+ * - offset: { x, y } nudge from its spot on the ellipse, in multiples of itemSize.
+ *
+ * scrollPerTurn: pixels of page scroll that spin the orbit one full lap (0 turns it off).
+ */
 export default function OrbitImages({
   images = [],
-  altPrefix = 'Orbiting image',
-  shape = 'ellipse',
-  customPath,
-  baseWidth = 1400,
-  radiusX = 700,
-  radiusY = 170,
-  radius = 300,
-  starPoints = 5,
-  starInnerRatio = 0.5,
+  radiusX = 300,
+  radiusY = 110,
   rotation = -8,
   duration = 40,
   itemSize = 64,
-  direction = 'normal',
-  fill = true,
-  width = '100%',
-  height = 'auto',
-  className = '',
-  showPath = false,
-  pathColor = 'rgba(128,128,128,0.35)',
-  pathWidth = 2,
-  pathDash = 0,
-  easing = 'linear',
-  paused = false,
+  height = '100%',
   depth = 0.5,
-  itemRadius = 12,
-  shadow = 0.3,
   hoverScale = 1.08,
   hoverSpeed = 0.3,
-  draggable = true,
-  clickToFront = true,
-  onItemClick,
-  alignToPath = false,
-  intro = true,
-  centerContent
+  scrollPerTurn = 0
 }) {
   const rootRef = useRef(null);
   const engineRef = useRef(null);
-  const clipId = useId().replace(/:/g, '');
-  const [introPending] = useState(intro);
-  const [measuredAspect, setAspect] = useState(null);
-
-  const center = baseWidth / 2;
-
-  const path = useMemo(() => {
-    switch (shape) {
-      case 'circle':
-        return generateCirclePath(center, center, radius);
-      case 'ellipse':
-        return generateEllipsePath(center, center, radiusX, radiusY);
-      case 'square':
-        return generateSquarePath(center, center, radius * 2);
-      case 'rectangle':
-        return generateRectanglePath(center, center, radiusX * 2, radiusY * 2);
-      case 'triangle':
-        return generateTrianglePath(center, center, radius * 2);
-      case 'star':
-        return generateStarPath(center, center, radius, radius * starInnerRatio, starPoints);
-      case 'heart':
-        return generateHeartPath(center, center, radius * 2);
-      case 'infinity':
-        return generateInfinityPath(center, center, radiusX * 2, radiusY * 2);
-      case 'wave':
-        return generateWavePath(center, center, radiusX * 2, radiusY, 3);
-      case 'custom':
-        return customPath || generateCirclePath(center, center, radius);
-      default:
-        return generateEllipsePath(center, center, radiusX, radiusY);
-    }
-  }, [shape, customPath, center, radiusX, radiusY, radius, starPoints, starInnerRatio]);
-
-  const items = useMemo(
-    () =>
-      images.map((image, index) =>
-        typeof image === 'string'
-          ? { src: image, alt: `${altPrefix} ${index + 1}` }
-          : { src: image.src, alt: image.alt ?? `${altPrefix} ${index + 1}` }
-      ),
-    [images, altPrefix]
-  );
-
-  const interactive = !!onItemClick;
-
   const config = useRef(null);
-  config.current = {
-    baseWidth,
-    rotation,
-    duration,
-    itemSize,
-    direction,
-    fill,
-    pathWidth,
-    pathDash,
-    easing,
-    paused,
-    depth,
-    hoverScale,
-    hoverSpeed,
-    draggable,
-    clickToFront,
-    onItemClick,
-    alignToPath,
-    intro,
-    sources: items.map(item => item.src)
-  };
 
-  useIsomorphicLayoutEffect(() => {
-    const engine = createEngine(rootRef.current, config, setAspect);
+  // Keep the engine's settings current. Declared first so it runs before the engine is created.
+  useLayoutEffect(() => {
+    const offsets = images.map(image => image.offset ?? NO_OFFSET);
+    config.current = {
+      radiusX,
+      radiusY,
+      rotation,
+      duration,
+      itemSize,
+      depth,
+      hoverScale,
+      hoverSpeed,
+      scrollPerTurn,
+      offsets,
+      maxOffset: offsets.reduce((max, o) => Math.max(max, Math.abs(o.x), Math.abs(o.y)), 0)
+    };
+  });
+
+  useLayoutEffect(() => {
+    const engine = createEngine(rootRef.current, config);
     engineRef.current = engine;
     return () => {
       engine.destroy();
@@ -724,127 +522,48 @@ export default function OrbitImages({
     };
   }, []);
 
-  useIsomorphicLayoutEffect(() => {
+  useLayoutEffect(() => {
     engineRef.current?.refresh();
-  }, [
-    path,
-    rotation,
-    baseWidth,
-    itemSize,
-    depth,
-    hoverScale,
-    items.length,
-    showPath,
-    pathWidth,
-    pathDash,
-    measuredAspect,
-    height
-  ]);
+  }, [images, radiusX, radiusY, rotation, itemSize, depth, hoverScale, height]);
 
   useEffect(() => {
     engineRef.current?.wake();
   });
 
-  const aspect = measuredAspect ?? estimateAspect({ shape, radiusX, radiusY, radius, itemSize });
-  const autoHeight = height === 'auto' || height === undefined;
-  const layered = depth > 0 && !!centerContent;
-
   return (
     <div
       ref={rootRef}
-      className={cx(
-        'group/orbit relative isolate mx-auto select-none [-webkit-user-select:none] [-webkit-tap-highlight-color:transparent]',
-        draggable &&
-          'cursor-grab [touch-action:pan-y_pinch-zoom] data-[dragging]:cursor-grabbing [&[data-dragging]_*]:cursor-grabbing',
-        className
-      )}
-      style={{
-        width: toCssLength(width),
-        height: autoHeight ? undefined : toCssLength(height),
-        aspectRatio: autoHeight ? String(aspect) : undefined,
-        '--orbit-radius':
-          typeof itemRadius === 'number' ? `${(itemRadius / Math.max(1, itemSize)) * 100}%` : itemRadius,
-        '--orbit-shadow': String(clamp(shadow, 0, 1)),
-        '--orbit-hover-scale': String(hoverScale)
-      }}
-      aria-hidden={interactive ? undefined : true}
-      data-intro={introPending ? '' : undefined}
-      data-draggable={draggable ? '' : undefined}
+      className="group/orbit relative isolate mx-auto w-full cursor-grab select-none [-webkit-tap-highlight-color:transparent] [touch-action:pan-y_pinch-zoom] data-dragging:cursor-grabbing [&[data-dragging]_*]:cursor-grabbing"
+      style={{ height: toCssLength(height), '--orbit-hover-scale': String(hoverScale) }}
+      aria-hidden="true"
+      data-intro=""
     >
-      <svg
-        className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
-        data-orbit-svg=""
-        preserveAspectRatio="none"
-        style={{ zIndex: 0, visibility: showPath ? undefined : 'hidden' }}
-        aria-hidden="true"
-      >
-        <path
-          data-orbit-path=""
-          data-orbit-stroke=""
-          d={path}
-          fill="none"
-          stroke={pathColor}
-          strokeLinecap="round"
-          transform={`rotate(${rotation} ${center} ${center})`}
-        />
-      </svg>
-      {showPath && layered && (
-        <svg
-          className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
-          data-orbit-svg=""
-          preserveAspectRatio="none"
-          style={{ zIndex: 105 }}
-          aria-hidden="true"
-        >
-          <defs>
-            <clipPath id={clipId} clipPathUnits="userSpaceOnUse">
-              <rect data-orbit-clip="" />
-            </clipPath>
-          </defs>
-          <g clipPath={`url(#${clipId})`}>
-            <path
-              data-orbit-stroke=""
-              d={path}
-              fill="none"
-              stroke={pathColor}
-              strokeLinecap="round"
-              transform={`rotate(${rotation} ${center} ${center})`}
-            />
-          </g>
-        </svg>
-      )}
-      {items.map((item, index) => (
+      {images.map((image, index) => (
         <div
-          key={index}
-          className={cx(
-            'group/item absolute left-0 top-0 will-change-[transform,opacity] focus-visible:outline-none group-data-[intro]/orbit:opacity-0',
-            (clickToFront || interactive) && 'cursor-pointer'
-          )}
+          key={image.src}
+          className="group/item absolute left-0 top-0 cursor-pointer will-change-[transform,opacity] group-data-intro/orbit:opacity-0"
           data-orbit-item={index}
-          data-clickable={clickToFront || interactive ? '' : undefined}
-          role={interactive ? 'button' : undefined}
-          tabIndex={interactive ? 0 : undefined}
-          aria-label={interactive ? item.alt : undefined}
         >
-          <div className="h-full w-full overflow-hidden rounded-[var(--orbit-radius)] [box-shadow:0_calc(var(--orbit-shadow)*16px)_calc(var(--orbit-shadow)*36px)_rgba(0,0,0,calc(var(--orbit-shadow)*0.45))] transition-transform duration-[450ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none group-hover/item:scale-[var(--orbit-hover-scale)] group-focus-visible/item:scale-[var(--orbit-hover-scale)] group-focus-visible/item:outline-2 group-focus-visible/item:outline-offset-[3px] group-focus-visible/item:outline-current">
+          <div className="flex h-full w-full items-center justify-center">
             <img
-              src={item.src}
-              alt={item.alt}
+              src={image.src}
+              alt={image.alt ?? ''}
               draggable={false}
               decoding="async"
-              className="pointer-events-none block h-full w-full object-cover [-webkit-user-drag:none]"
+              style={image.ratio ? { aspectRatio: String(image.ratio) } : undefined}
+              className={[
+                'pointer-events-none block max-h-full max-w-full transition-transform duration-450 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none group-hover/item:scale-(--orbit-hover-scale) [-webkit-user-drag:none]',
+                // A set ratio crops the photo to that shape; otherwise it keeps its own.
+                !image.ratio && 'h-auto w-auto',
+                image.ratio >= 1 && 'h-auto w-full object-cover',
+                image.ratio > 0 && image.ratio < 1 && 'h-full w-auto object-cover'
+              ]
+                .filter(Boolean)
+                .join(' ')}
             />
           </div>
         </div>
       ))}
-      {centerContent && (
-        <div
-          className="pointer-events-none absolute inset-0 z-[100] flex items-center justify-center [&>*]:pointer-events-auto"
-          data-orbit-center=""
-        >
-          {centerContent}
-        </div>
-      )}
     </div>
   );
 }
