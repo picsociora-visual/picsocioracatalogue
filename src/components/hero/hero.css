@@ -1,0 +1,152 @@
+/* Infinite photo grid hero. */
+
+/* 280px cells: hairlines, a small crosshair where they meet, and four dots. */
+.hero-grid-bg {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='280'%3E%3Cpath d='M0 140.5H280M140.5 0V280' stroke='%23efefef'/%3E%3Cpath d='M134 140.5H147M140.5 134V147' stroke='%23c4c4c4'/%3E%3Cg fill='%23d9d9d9'%3E%3Crect x='70' y='70' width='1' height='1'/%3E%3Crect x='70' y='210' width='1' height='1'/%3E%3Crect x='210' y='70' width='1' height='1'/%3E%3Crect x='210' y='210' width='1' height='1'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* Tight tracking, set per element so it scales with each font size. */
+.hero-grid,
+.hero-grid * {
+  letter-spacing: -0.06em;
+}
+
+/* Open hand over the grid, closed while dragging. */
+.hero-grid {
+  cursor: grab;
+}
+
+.hero-grid.is-dragging {
+  cursor: grabbing;
+}
+
+.hero-grid.is-dragging .hero-tile {
+  pointer-events: none;
+}
+
+.hero-tile {
+  will-change: transform;
+}
+
+.hero-tile img {
+  transition: scale 0.8s cubic-bezier(0.2, 0.7, 0, 1);
+}
+
+.hero-tile:hover img {
+  scale: 1.04;
+}
+
+.hero-tile-title {
+  transition: color 0.3s;
+}
+
+.hero-tile:hover .hero-tile-title {
+  color: oklch(14.5% 0 0);
+}
+
+/* Print marks around the photo, shown on hover. */
+.hero-tile :is(.crop, .tick, .dim) {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    opacity 0.25s,
+    translate 0.5s cubic-bezier(0.2, 0.7, 0, 1);
+}
+
+.hero-tile:hover :is(.crop, .tick, .dim) {
+  opacity: 1;
+  translate: 0;
+}
+
+.hero-tile .crop {
+  width: 0;
+  height: 0;
+}
+
+.hero-tile .crop::before,
+.hero-tile .crop::after {
+  content: "";
+  position: absolute;
+  background: oklch(14.5% 0 0);
+}
+
+.hero-tile .crop::before {
+  width: 12px;
+  height: 1px;
+}
+
+.hero-tile .crop::after {
+  width: 1px;
+  height: 12px;
+}
+
+.hero-tile .crop-tl { top: 0; left: 0; translate: -8px -8px; }
+.hero-tile .crop-tl::before { top: 0; left: -20px; }
+.hero-tile .crop-tl::after { top: -20px; left: 0; }
+
+.hero-tile .crop-tr { top: 0; right: 0; translate: 8px -8px; }
+.hero-tile .crop-tr::before { top: 0; left: 8px; }
+.hero-tile .crop-tr::after { top: -20px; left: -1px; }
+
+.hero-tile .crop-bl { bottom: 0; left: 0; translate: -8px 8px; }
+.hero-tile .crop-bl::before { top: -1px; left: -20px; }
+.hero-tile .crop-bl::after { top: 8px; left: 0; }
+
+.hero-tile .crop-br { bottom: 0; right: 0; translate: 8px 8px; }
+.hero-tile .crop-br::before { top: -1px; left: 8px; }
+.hero-tile .crop-br::after { top: 8px; left: -1px; }
+
+.hero-tile .tick {
+  background: oklch(70.8% 0 0);
+}
+
+.hero-tile .tick-t,
+.hero-tile .tick-b {
+  left: 50%;
+  width: 1px;
+  height: 6px;
+}
+
+.hero-tile .tick-t { top: -12px; }
+.hero-tile .tick-b { bottom: -12px; }
+
+.hero-tile .tick-l,
+.hero-tile .tick-r {
+  top: 50%;
+  width: 6px;
+  height: 1px;
+}
+
+.hero-tile .tick-l { left: -12px; }
+.hero-tile .tick-r { right: -12px; }
+
+/* Dimension line under the photo, with its label on a white gap. */
+.hero-tile .dim {
+  top: calc(100% + 14px);
+  left: 0;
+  right: 0;
+  height: 7px;
+  border-inline: 1px solid oklch(70.8% 0 0);
+  translate: 0 -4px;
+}
+
+.hero-tile .dim::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: oklch(87% 0 0);
+}
+
+.hero-tile .dim span {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50%;
+  padding-inline: 4px;
+  white-space: nowrap;
+  background: #fff;
+}

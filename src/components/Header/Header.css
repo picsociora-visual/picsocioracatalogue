@@ -1,0 +1,66 @@
+/* Special Gothic Bold, the reference's only typeface. Header.jsx adds the
+   Google Fonts stylesheet; Arial Bold stands in until it loads. */
+.site-header-font {
+  font-family: "Special Gothic", Arial, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.06em;
+}
+
+/* Bottom menu: a translucent white pill with a hairline and a soft drop. */
+.menu-shell {
+  color: oklch(14.5% 0 0);
+  background: rgb(255 255 255 / 0.72);
+  box-shadow:
+    inset 0 0 0 1px rgb(10 10 10 / 0.06),
+    inset 0 1px 0 rgb(255 255 255 / 0.8),
+    0 12px 32px -12px rgb(10 10 10 / 0.25);
+  transition: background-color 0.4s;
+}
+
+.menu-shell[data-open] {
+  background: rgb(255 255 255 / 0.86);
+}
+
+.menu-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  text-transform: uppercase;
+  transition: color 0.25s;
+}
+
+.menu-item:hover {
+  color: oklch(70.8% 0 0);
+}
+
+.menu-item:focus {
+  outline: none;
+}
+
+.menu-item:focus-visible span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Small index numbers, nudged up instead of using real superscript. */
+.menu-item sup {
+  position: static;
+  font-size: 8px;
+  line-height: 1;
+  vertical-align: baseline;
+  color: oklch(70.8% 0 0);
+  transform: translateY(-4.5px);
+}
+
+/* Dot before the current page and the open toggle. */
+.menu-item[aria-current="page"] span::before,
+.menu-item[aria-expanded="true"] span::before {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin-right: 4px;
+  vertical-align: 1px;
+  border-radius: 50%;
+  background: currentColor;
+}

@@ -1,3 +1,7 @@
+import instagramIcon from "../assets/svg/instagram.svg";
+import tiktokIcon from "../assets/svg/tik-tok.svg";
+import whatsappIcon from "../assets/svg/whatsapp.svg";
+
 // Logo in public/ (spaces encoded for use in URLs).
 export const LOGO_SRC = encodeURI("/Logo Bordir Skrip PicSociora.png");
 
@@ -23,9 +27,9 @@ export const CONTACT_PERSON = null;
 //   email: "[ email@kevin ]",
 // };
 
-// Links in the footer's top-left corner. Replace '#' with the real profile URLs.
+// Social icons shown beside the contact person in the footer.
 export const SOCIALS = [
-  { label: "Instagram", href: "https://www.instagram.com/picsociora/" },
-  { label: "TikTok", href: "https://www.tiktok.com/@picsociora/" },
-  { label: "WhatsApp", href: "https://wa.me/6281554673064" },
+  { label: "Instagram", href: "https://www.instagram.com/picsociora/", icon: instagramIcon },
+  { label: "TikTok", href: "https://www.tiktok.com/@picsociora/", icon: tiktokIcon },
+  { label: "WhatsApp", href: "https://wa.me/6281554673064", icon: whatsappIcon },
 ];

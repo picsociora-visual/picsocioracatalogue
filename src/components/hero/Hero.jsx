@@ -1,60 +1,125 @@
-import { useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import { list as highlights } from '../../assets/index.js';
-import { gsap, MOTION_OK, useGSAP } from '../../lib/gsap';
-import Carousel from './Carousel';
+import GridTile from './GridTile';
+import { buildGrid, CELL } from './gridLayout';
+import { useInfiniteGrid } from './useInfiniteGrid';
+import './hero.css';
 
-// Width / height. Photos are cropped (not stretched) to one of these shapes.
-const RATIOS = [
-  3 / 2, // landscape
-  4 / 3, // landscape
-  4 / 5, // portrait
-];
+const RESIZE_DELAY = 150;
 
-// How far a photo may sit above or below the arch, in multiples of the photo size.
-const SCATTER_Y = 0.25;
+/** Size of the hero, re-measured (debounced) when the window resizes. */
+function useSize(ref) {
+  const [size, setSize] = useState(null);
 
-const randomBetween = (min, max) => min + Math.random() * (max - min);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const { width, height } = ref.current.getBoundingClientRect();
+      setSize(previous =>
+        previous?.width === width && previous?.height === height ? previous : { width, height }
+      );
+    };
+    measure();
 
-// Only the a–f highlights, each with a random shape and height. Chosen once per
-// page load, so they stay put while the carousel moves.
-const heroImages = highlights.map(image => ({
-  ...image,
-  ratio: RATIOS[Math.floor(Math.random() * RATIOS.length)],
-  offset: { y: randomBetween(-SCATTER_Y, SCATTER_Y) },
-}));
+    let timer;
+    const onResize = () => {
+      clearTimeout(timer);
+      timer = setTimeout(measure, RESIZE_DELAY);
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [ref]);
 
-export default function Hero() {
-  const rootRef = useRef(null);
+  return size;
+}
 
-  // The headline drifts up and fades as you scroll into the pinned carousel.
-  useGSAP(
-    () => {
-      gsap.matchMedia().add(MOTION_OK, () => {
-        gsap.to('[data-hero-copy]', {
-          yPercent: -40,
-          opacity: 0,
-          ease: 'none',
-          scrollTrigger: { trigger: rootRef.current, start: 'top top', end: '+=70%', scrub: true },
-        });
-      });
-    },
-    { scope: rootRef }
-  );
+/**
+ * Full-screen hero after studioloum.com: an endless grid of the studio's
+ * photos on a drafting-paper background. Drag (or swipe sideways) to explore;
+ * readouts show the camera position and speed.
+ *
+ * The entrance is played by the Loader: `onReady(section)` is called once the
+ * first grid is laid out, with every tile in place.
+ */
+export default function Hero({ images = [], onReady }) {
+  const sectionRef = useRef(null);
+  const bgRef = useRef(null);
+  const tileRefs = useRef([]);
+  const coordXRef = useRef(null);
+  const coordYRef = useRef(null);
+  const speedRef = useRef(null);
+
+  const size = useSize(sectionRef);
+  const grid = useMemo(() => size && buildGrid(images, size.width, size.height), [images, size]);
+
+  useInfiniteGrid({ grid, sectionRef, bgRef, tileRefs, coordXRef, coordYRef, speedRef });
+
+  // Runs after useInfiniteGrid has positioned the tiles.
+  const hasGrid = Boolean(grid);
+  useLayoutEffect(() => {
+    if (hasGrid) onReady?.(sectionRef.current);
+  }, [hasGrid, onReady]);
 
   return (
-    // Tall track so there is room to scroll; the carousel stays pinned while it moves.
-    <section ref={rootRef} className="relative h-[200vh]">
-      <div className="sticky top-0 flex h-screen w-full items-center justify-center overflow-hidden px-4">
-        <Carousel images={heroImages} className="absolute inset-0" />
+    <section
+      ref={sectionRef}
+      aria-label="Photo grid. Drag to explore."
+      className="hero-grid relative h-svh w-full touch-pan-y overflow-hidden bg-white font-gothic text-neutral-950 select-none"
+    >
+      <div
+        ref={bgRef}
+        data-grid-bg=""
+        aria-hidden="true"
+        className="hero-grid-bg absolute inset-0"
+        style={grid ? { backgroundSize: `${CELL * grid.scale}px ${CELL * grid.scale}px` } : undefined}
+      />
 
-        <div data-hero-copy="" className="pointer-events-none absolute inset-x-0 top-[14vh] z-10 px-4 text-center">
-          <h1 className="text-5xl leading-[0.95] tracking-tight sm:text-7xl">
-            <span className="block font-mono italic tracking-tighter">Picsociora</span>
-          </h1>
-          <p className="mx-auto mt-5 max-w-md font-mono text-sm text-white/70">Another Photo Experience</p>
+      {grid && (
+        <div className="absolute top-0 left-0 origin-top-left" style={{ transform: `scale(${grid.scale})` }}>
+          {grid.tiles.map((tile, i) => (
+            <GridTile
+              key={tile.key}
+              ref={el => {
+                tileRefs.current[i] = el;
+              }}
+              image={images[tile.imageIndex]}
+              number={tile.imageIndex + 1}
+              total={images.length}
+              width={tile.width}
+              mediaHeight={tile.mediaHeight}
+            />
+          ))}
         </div>
+      )}
+
+      {/* Readouts: camera position under the header, scale and speed at the bottom. */}
+      <div
+        data-hud=""
+        className="pointer-events-none absolute inset-x-0 top-[5.25rem] z-10 hidden justify-between px-4 text-[10px] text-neutral-400 uppercase tabular-nums md:flex"
+      >
+        <span>
+          X <span ref={coordXRef} className="text-neutral-950">+0000.00</span>
+        </span>
+        <span>
+          Y <span ref={coordYRef} className="text-neutral-950">+0000.00</span>
+        </span>
       </div>
+      <div
+        data-hud=""
+        className="pointer-events-none absolute bottom-5 left-4 z-10 hidden text-[10px] text-neutral-400 uppercase md:block"
+      >
+        <div className="mb-1.5 h-1.5 w-[100px] border-x border-b border-neutral-400" />
+        100 px — drag to explore
+      </div>
+      <div
+        data-hud=""
+        className="pointer-events-none absolute right-4 bottom-5 z-10 hidden text-[10px] text-neutral-400 uppercase tabular-nums md:block"
+      >
+        Speed <span ref={speedRef} className="text-neutral-950">00.0</span>
+      </div>
+
     </section>
   );
 }

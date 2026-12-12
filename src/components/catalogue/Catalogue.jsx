@@ -15,20 +15,6 @@ export default function Catalogue({ images = [], year = new Date().getFullYear()
       const mm = gsap.matchMedia();
 
       mm.add(MOTION_OK, () => {
-        // Each photo slides gently inside its frame, so the frame acts like a window.
-        gsap.utils.toArray('[data-parallax-img]').forEach(img => {
-          gsap.fromTo(
-            img,
-            { yPercent: -4, scale: 1.1 },
-            {
-              yPercent: 4,
-              scale: 1.1,
-              ease: 'none',
-              scrollTrigger: { trigger: img.parentElement, start: 'top bottom', end: 'bottom top', scrub: true },
-            }
-          );
-        });
-
         // The title rises a little slower than the page.
         gsap.from('[data-catalogue-title]', {
           y: 50,

@@ -6,15 +6,13 @@ export default function CatalogueItem({ image, index, slot }) {
   return (
     <li data-speed={slot.speed} className={`${slot.mobile} ${slot.place} ${slot.shift}`}>
       <figure>
-        <div className={`${slot.aspect} overflow-hidden bg-black/5`}>
+        <div className="bg-black/5">
           <img
             src={image.src}
             alt={image.alt ?? ''}
             loading="lazy"
             decoding="async"
-            data-parallax-img=""
-            // Hover zoom uses the CSS scale property, so it doesn't fight GSAP's transform.
-            className="h-full w-full object-cover transition-[scale] duration-700 ease-out hover:scale-[1.03]"
+            className="block h-auto w-full object-cover"
           />
         </div>
         <figcaption className="mt-1.5 flex justify-between gap-3 font-mono text-[11px] lowercase text-black/70">

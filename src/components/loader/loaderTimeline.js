@@ -1,0 +1,124 @@
+import { gsap } from "../../lib/gsap";
+import { heroReveal } from "../hero/heroIntro";
+
+const offsetBetween = (from, to) => {
+  const a = from.getBoundingClientRect();
+  const b = to.getBoundingClientRect();
+  return { x: b.left - a.left, y: b.top - a.top };
+};
+
+/**
+ * The opening sequence, after studioloum.com:
+ * 1. a counter runs 000 → 100 on a white screen, the logo waiting on the left;
+ * 2. a stack of photo cards flips up, one after another;
+ * 3. the top cards are dealt onto the hero tiles nearest the centre, while the
+ *    white fades away and the logo flies into the header;
+ * 4. the rest of the hero opens from the centre (see heroReveal).
+ *
+ * `dealt` are the tiles that receive the last cards; earlier cards fade out.
+ */
+export function playLoader({
+  root,
+  brand,
+  stack,
+  cards,
+  hero,
+  dealt,
+  headerBrand,
+  onComplete,
+}) {
+  const dealtCards = cards.slice(cards.length - dealt.length);
+  const spareCards = cards.slice(0, cards.length - dealt.length);
+  const dealtMedia = dealt.map((tile) =>
+    tile.querySelector("[data-tile-media]"),
+  );
+  const landingSpot = (i) => {
+    const media = dealtMedia[i].getBoundingClientRect();
+    const origin = stack.getBoundingClientRect();
+    return {
+      x: media.left - origin.left,
+      y: media.top - origin.top,
+      width: media.width,
+      height: media.height,
+    };
+  };
+
+  gsap.set(headerBrand, { autoAlpha: 0 });
+  gsap.set(cards, {
+    autoAlpha: 0,
+    yPercent: 70,
+    rotationX: -55,
+    rotation: () => gsap.utils.random(-14, 14),
+    scale: 0.8,
+    transformPerspective: 1400,
+  });
+
+  const tl = gsap.timeline({ defaults: { ease: "expo.out" }, onComplete });
+
+  tl.to(
+    cards,
+    {
+      autoAlpha: 1,
+      yPercent: 0,
+      rotationX: 0,
+      scale: 1,
+      rotation: (i) => (i === cards.length - 1 ? 0 : gsap.utils.random(-5, 5)),
+      duration: 0.9,
+      stagger: 0.14,
+    },
+    "<",
+  );
+
+  tl.addLabel("deal", "+=0.15");
+  if (dealtCards.length) {
+    tl.to(
+      dealtCards,
+      {
+        x: (i) => landingSpot(i).x,
+        y: (i) => landingSpot(i).y,
+        width: (i) => landingSpot(i).width,
+        height: (i) => landingSpot(i).height,
+        rotation: 0,
+        duration: 1.2,
+        ease: "reveal",
+        stagger: { each: 0.07, from: "end" },
+      },
+      "deal",
+    );
+  }
+  tl.addLabel("dealt", ">");
+
+  if (spareCards.length)
+    tl.to(
+      spareCards,
+      { autoAlpha: 0, duration: 0.4, ease: "power1.out" },
+      "deal",
+    );
+  tl.to(
+    root,
+    {
+      backgroundColor: "rgba(255, 255, 255, 0)",
+      duration: 0.8,
+      ease: "power1.inOut",
+    },
+    "deal+=0.3",
+  );
+  if (headerBrand)
+    tl.to(
+      brand,
+      { ...offsetBetween(brand, headerBrand), duration: 1.2, ease: "reveal" },
+      "deal",
+    );
+
+  // Swap the cards and flying logo for the real tiles and header logo.
+  tl.set([root, brand], { autoAlpha: 0 }, "dealt");
+  tl.set(headerBrand, { autoAlpha: 1 }, "dealt");
+
+  const revealAt = tl.labels.deal + 0.3;
+  tl.add(
+    heroReveal(hero, { dealt, dealtAt: tl.labels.dealt - revealAt }),
+    revealAt,
+  );
+
+  return tl;
+}
