@@ -40,7 +40,10 @@ export default function Loader({ images = [], hero }) {
 
     // The last cards take the photos of the tiles they will land on.
     const cards = cardRefs.current;
-    const dealt = pickCentreTiles(hero, cards.length);
+    const highlightSources = new Set(images.map(({ src }) => new URL(src, document.baseURI).href));
+    const dealt = pickCentreTiles(hero, cards.length, tile =>
+      highlightSources.has(tile.querySelector('img').src)
+    );
     const dealtCards = cards.slice(cards.length - dealt.length);
     dealtCards.forEach((card, i) => {
       card.querySelector('img').src = dealt[i].querySelector('img').src;
@@ -72,7 +75,7 @@ export default function Loader({ images = [], hero }) {
       cancelled = true;
       timeline?.kill();
     };
-  }, [active, hero]);
+  }, [active, hero, images]);
 
   if (!active) return null;
 

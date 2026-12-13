@@ -19,11 +19,11 @@ const distanceFromCentre = el => {
   return Math.hypot(left + width / 2 - innerWidth / 2, top + height / 2 - innerHeight / 2);
 };
 
-/** Up to `count` on-screen tiles nearest the centre, whole tiles first. */
-export function pickCentreTiles(section, count) {
+/** Up to `count` matching on-screen tiles nearest the centre, whole tiles first. */
+export function pickCentreTiles(section, count, matches = () => true) {
   return gsap.utils
     .toArray('[data-tile]', section)
-    .filter(isOnScreen)
+    .filter(tile => isOnScreen(tile) && matches(tile))
     .sort(
       (a, b) =>
         Number(isFullyOnScreen(b)) - Number(isFullyOnScreen(a)) || distanceFromCentre(a) - distanceFromCentre(b)

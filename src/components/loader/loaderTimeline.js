@@ -63,8 +63,8 @@ export function playLoader({
       rotationX: 0,
       scale: 1,
       rotation: (i) => (i === cards.length - 1 ? 0 : gsap.utils.random(-5, 5)),
-      duration: 1.05,
-      stagger: 0.17,
+      duration: 2.05,
+      stagger: 0.3,
     },
     "<",
   );
