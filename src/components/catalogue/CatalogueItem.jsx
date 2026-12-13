@@ -1,10 +1,19 @@
 const pad = n => String(n).padStart(2, '0');
 
+const categorySize = {
+  group: 'md:col-span-5',
+  reg: 'md:col-span-3',
+  closeup: 'md:col-span-2',
+};
+
 // One photo in the catalogue grid, with its number and name underneath.
 // data-speed and data-parallax-img are picked up by the parallax in Catalogue.
 export default function CatalogueItem({ image, index, slot }) {
   return (
-    <li data-speed={slot.speed} className={`${slot.mobile} ${slot.place} ${slot.shift}`}>
+    <li
+      data-speed={slot.speed}
+      className={`${slot.mobile} ${slot.place} ${slot.shift} ${categorySize[image.category] ?? categorySize.reg}`}
+    >
       <figure>
         <div className="bg-black/5">
           <img
@@ -15,7 +24,7 @@ export default function CatalogueItem({ image, index, slot }) {
             className="block h-auto w-full object-cover"
           />
         </div>
-        <figcaption className="mt-1.5 flex justify-between gap-3 font-mono text-[11px] lowercase text-black/70">
+        <figcaption className="mt-1.5 flex justify-between gap-3 font-mono text-[11px] uppercase text-black/70">
           <span>{pad(index + 1)}</span>
           <span className="truncate">{image.alt}</span>
         </figcaption>

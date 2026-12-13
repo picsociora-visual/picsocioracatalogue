@@ -1,14 +1,54 @@
 // Editorial "contact sheet": photos scattered over an off-white page, with
 // bracketed Courier labels and small captions. Photos drift with scroll (parallax).
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 
 import { gsap, MOTION_OK, useGSAP } from '../../lib/gsap';
 import CatalogueHeader from './CatalogueHeader';
 import CatalogueItem from './CatalogueItem';
 import { slotFor } from './layout';
 
+const POSITION_SEED = Math.floor(Math.random() * 2147483646) + 1;
+
+const shuffleCategory = (images, salt) => {
+  const shuffled = [...images];
+  let seed = (POSITION_SEED + salt) % 2147483647;
+  const nextRandom = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const randomIndex = Math.floor(nextRandom() * (index + 1));
+    [shuffled[index], shuffled[randomIndex]] = [shuffled[randomIndex], shuffled[index]];
+  }
+  return shuffled;
+};
+
+const arrangeCatalogueImages = images => {
+  const group = shuffleCategory(images.filter(image => image.category === 'group'), 1);
+  const closeup = shuffleCategory(images.filter(image => image.category === 'closeup'), 2);
+  const regular = shuffleCategory(images.filter(image => image.category !== 'group' && image.category !== 'closeup'), 3);
+  const arranged = [];
+  const take = (...categories) => {
+    const category = categories.find(items => items.length);
+    return category?.shift();
+  };
+
+  while (group.length || closeup.length || regular.length) {
+    arranged.push(
+      take(group, regular, closeup),
+      take(closeup, regular, group),
+      take(closeup, regular, group),
+      take(regular, group, closeup),
+    );
+  }
+
+  return arranged.filter(Boolean);
+};
+
 export default function Catalogue({ images = [], year = new Date().getFullYear() }) {
   const rootRef = useRef(null);
+  const catalogueImages = useMemo(() => arrangeCatalogueImages(images), [images]);
 
   useGSAP(
     () => {
@@ -48,8 +88,8 @@ export default function Catalogue({ images = [], year = new Date().getFullYear()
         <CatalogueHeader year={year} count={images.length} />
 
         <ul className="mt-14 grid grid-cols-6 gap-x-4 gap-y-12 sm:mt-28 md:grid-cols-12 md:gap-x-6 md:gap-y-16">
-          {images.map((image, index) => (
-            <CatalogueItem key={image.src} image={image} index={index} slot={slotFor(index)} />
+          {catalogueImages.map((image, index) => (
+            <CatalogueItem key={image.src} image={image} index={index} slot={slotFor(index, image.category)} />
           ))}
         </ul>
 
