@@ -21,6 +21,7 @@ export function playLoader({
   root,
   brand,
   stack,
+  intro,
   cards,
   hero,
   dealt,
@@ -55,6 +56,12 @@ export function playLoader({
 
   const tl = gsap.timeline({ defaults: { ease: "expo.out" }, onComplete });
 
+  tl.fromTo(
+    intro,
+    { autoAlpha: 0 },
+    { autoAlpha: 1, duration: 0.8, ease: "power1.out" },
+    0,
+  );
   tl.to(
     cards,
     {
@@ -70,6 +77,11 @@ export function playLoader({
   );
 
   tl.addLabel("deal", "+=0.15");
+  tl.to(
+    intro,
+    { autoAlpha: 0, duration: 0.6, ease: "power1.in" },
+    "deal",
+  );
   if (dealtCards.length) {
     tl.to(
       dealtCards,

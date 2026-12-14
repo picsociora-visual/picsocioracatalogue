@@ -24,10 +24,13 @@ const shuffleCategory = (images, salt) => {
   return shuffled;
 };
 
-const arrangeCatalogueImages = images => {
-  const group = shuffleCategory(images.filter(image => image.category === 'group'), 1);
-  const closeup = shuffleCategory(images.filter(image => image.category === 'closeup'), 2);
-  const regular = shuffleCategory(images.filter(image => image.category !== 'group' && image.category !== 'closeup'), 3);
+const arrangeCatalogueImages = (images, featuredImages) => {
+  const featuredSources = new Set(featuredImages.map(({ src }) => src));
+  const featured = images.filter(({ src }) => featuredSources.has(src));
+  const remaining = images.filter(({ src }) => !featuredSources.has(src));
+  const group = shuffleCategory(remaining.filter(image => image.category === 'group'), 1);
+  const closeup = shuffleCategory(remaining.filter(image => image.category === 'closeup'), 2);
+  const regular = shuffleCategory(remaining.filter(image => image.category !== 'group' && image.category !== 'closeup'), 3);
   const arranged = [];
   const take = (...categories) => {
     const category = categories.find(items => items.length);
@@ -43,12 +46,12 @@ const arrangeCatalogueImages = images => {
     );
   }
 
-  return arranged.filter(Boolean);
+  return [...featured, ...arranged.filter(Boolean)];
 };
 
-export default function Catalogue({ images = [], year = new Date().getFullYear() }) {
+export default function Catalogue({ images = [], featuredImages = [], year = new Date().getFullYear() }) {
   const rootRef = useRef(null);
-  const catalogueImages = useMemo(() => arrangeCatalogueImages(images), [images]);
+  const catalogueImages = useMemo(() => arrangeCatalogueImages(images, featuredImages), [images, featuredImages]);
 
   useGSAP(
     () => {

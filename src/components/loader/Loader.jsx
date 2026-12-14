@@ -5,7 +5,7 @@ import { prefersReducedMotion } from '../../lib/gsap';
 import { pickCentreTiles } from '../hero/heroIntro';
 import { playLoader } from './loaderTimeline';
 
-const CARD_COUNT = 10;
+const CARD_COUNT = 5;
 // Start anyway if the photos or fonts take longer than this to load.
 const MAX_WAIT = 5000;
 
@@ -21,6 +21,7 @@ export default function Loader({ images = [], hero }) {
   const rootRef = useRef(null);
   const brandRef = useRef(null);
   const stackRef = useRef(null);
+  const introRef = useRef(null);
   const cardRefs = useRef([]);
 
   // Hold the page at the top while the loader is up.
@@ -63,6 +64,7 @@ export default function Loader({ images = [], hero }) {
         root: rootRef.current,
         brand: brandRef.current,
         stack: stackRef.current,
+        intro: introRef.current,
         cards,
         hero,
         dealt,
@@ -102,6 +104,10 @@ export default function Loader({ images = [], hero }) {
             </div>
           ))}
         </div>
+        <p ref={introRef} className="pointer-events-none absolute inset-0 z-10 flex flex-col gap-5 items-center justify-center text-center leading-[0.88] text-white opacity-0 mix-blend-difference">
+          <span className='text-[clamp(3rem,9vw,8rem)] tracking-medium font-footlight'>LET&apos;S MAKE</span>
+          <span className='text-sm tracking-widest font-sans'>another photo experience</span>
+        </p>
       </div>
 
       {/* Outside the white layer so its difference blend reaches the page,
@@ -111,7 +117,7 @@ export default function Loader({ images = [], hero }) {
         src={LOGO_SRC}
         alt=""
         aria-hidden="true"
-        className="pointer-events-none fixed top-1/2 left-4 z-[51] hidden h-10 w-auto -translate-y-1/2 mix-blend-difference sm:left-6 sm:block sm:h-7"
+        className="pointer-events-none fixed top-2 left-1/2 z-51 hidden h-10 w-auto -translate-x-1/2 mix-blend-difference sm:block sm:h-7"
       />
     </>
   );

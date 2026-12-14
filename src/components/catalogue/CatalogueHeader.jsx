@@ -7,7 +7,7 @@ export default function CatalogueHeader({ year, count }) {
       <div className="flex items-center justify-between gap-4 font-mono text-[11px] uppercase tracking-wider sm:text-xs">
         <Label>Catalogue</Label>
         <span className="hidden sm:inline">
-          <Label>PicSociora&nbsp;&nbsp;Photography</Label>
+          <Label>PicSociora</Label>
         </span>
         <Label>{year}</Label>
       </div>

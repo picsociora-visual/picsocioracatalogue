@@ -23,7 +23,7 @@ function App() {
 
       <main className="relative z-10">
         <Hero images={allImages} onReady={setHero} />
-        <Catalogue images={allImages} />
+        <Catalogue images={allImages} featuredImages={highlights} />
       </main>
 
       <Footer />
