@@ -5,7 +5,7 @@ import { prefersReducedMotion } from '../../lib/gsap';
 import { pickCentreTiles } from '../hero/heroIntro';
 import { playLoader } from './loaderTimeline';
 
-const CARD_COUNT = 8;
+const CARD_COUNT = 10;
 // Start anyway if the photos or fonts take longer than this to load.
 const MAX_WAIT = 5000;
 

@@ -3,7 +3,9 @@ import tiktokIcon from "../assets/svg/tik-tok.svg";
 import whatsappIcon from "../assets/svg/whatsapp.svg";
 
 // Logo in public/ (spaces encoded for use in URLs).
-export const LOGO_SRC = encodeURI("/Logo Bordir Skrip PicSociora.png");
+export const LOGO_SRC = encodeURI(
+  `${import.meta.env.BASE_URL}Logo Bordir Skrip PicSociora.png`,
+);
 
 // Studio details shown in the footer.
 // Values in [ brackets ] are placeholders: replace them with the real details (no brackets).
