@@ -9,10 +9,9 @@ const offsetBetween = (from, to) => {
 
 /**
  * The opening sequence, after studioloum.com:
- * 1. a counter runs 000 → 100 on a white screen, the logo waiting on the left;
- * 2. a stack of photo cards flips up, one after another;
- * 3. the top cards are dealt onto the hero tiles nearest the centre, while the
- *    white fades away and the logo flies into the header;
+ * 1. intro phrases appear as a stack of photo cards flips up, one after another;
+ * 2. the cards are dealt onto the hero tiles nearest the centre;
+ * 3. the white fades away and the logo flies into the header;
  * 4. the rest of the hero opens from the centre (see heroReveal).
  *
  * `dealt` are the tiles that receive the last cards; earlier cards fade out.
@@ -35,8 +34,9 @@ export function playLoader({
   );
   const introLines = intro.querySelectorAll("span");
   const cardsStart = 0.15;
-  const cardDuration = 2.05;
-  const cardStagger = 0.3;
+  const cardDuration = 2.6;
+  const cardStagger = 0.45;
+  const introHold = 1.25;
   const cardSequenceDuration =
     cardDuration + Math.max(cards.length - 1, 0) * cardStagger;
   const introLineInterval = cardSequenceDuration / introLines.length;
@@ -100,7 +100,7 @@ export function playLoader({
     cardsStart,
   );
 
-  tl.addLabel("deal", "+=0.15");
+  tl.addLabel("deal", `+=${introHold}`);
   tl.to(
     intro,
     { autoAlpha: 0, duration: 0.6, ease: "power1.in" },

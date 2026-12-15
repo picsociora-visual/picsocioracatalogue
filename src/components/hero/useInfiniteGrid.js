@@ -20,13 +20,13 @@ const wrap = (value, period) => ((value % period) + period) % period;
 /**
  * Drives the infinite grid: a camera that eases toward where it was dragged,
  * a slight mouse parallax, and tiles wrapped around the view every frame.
- * Also feeds the X / Y / speed readouts.
+ * Also feeds the X / Y camera-position readouts.
  *
  * Dragging with mouse, pen or a horizontal touch swipe moves the grid; the
  * vertical wheel and vertical swipes keep scrolling the page. A sideways
  * trackpad swipe moves the grid too.
  */
-export function useInfiniteGrid({ grid, sectionRef, bgRef, tileRefs, coordXRef, coordYRef, speedRef }) {
+export function useInfiniteGrid({ grid, sectionRef, bgRef, tileRefs, coordXRef, coordYRef }) {
   // Kept across rebuilds (window resizes), so the view doesn't jump back.
   const cameraRef = useRef(null);
 
@@ -41,11 +41,8 @@ export function useInfiniteGrid({ grid, sectionRef, bgRef, tileRefs, coordXRef, 
     const { target, current } = cameraRef.current;
     const parallax = { x: 0, y: 0, tx: 0, ty: 0 };
     const tiles = grid.tiles.map((tile, i) => ({ el: tileRefs.current[i], x: tile.x, y: tile.y }));
-    let lastSpeed = -1;
 
     const render = () => {
-      const fromX = current.x;
-      const fromY = current.y;
       const follow = still ? 1 : FOLLOW;
       current.x += (target.x - current.x) * follow;
       current.y += (target.y - current.y) * follow;
@@ -65,12 +62,6 @@ export function useInfiniteGrid({ grid, sectionRef, bgRef, tileRefs, coordXRef, 
       bgRef.current.style.backgroundPosition = `${(offsetX - CELL / 2) * scale}px ${(offsetY - CELL / 2) * scale}px`;
       coordXRef.current.textContent = formatCoordinate(home.x - offsetX);
       coordYRef.current.textContent = formatCoordinate(home.y - offsetY);
-
-      const speed = Math.round(Math.hypot(current.x - fromX, current.y - fromY) * 10) / 10;
-      if (speed !== lastSpeed) {
-        speedRef.current.textContent = speed.toFixed(1).padStart(4, '0');
-        lastSpeed = speed;
-      }
     };
 
     // Only animate while the hero is on screen.
@@ -161,5 +152,5 @@ export function useInfiniteGrid({ grid, sectionRef, bgRef, tileRefs, coordXRef, 
       section.removeEventListener('pointerleave', resetParallax);
       section.removeEventListener('wheel', onWheel);
     };
-  }, [grid, sectionRef, bgRef, tileRefs, coordXRef, coordYRef, speedRef]);
+  }, [grid, sectionRef, bgRef, tileRefs, coordXRef, coordYRef]);
 }
