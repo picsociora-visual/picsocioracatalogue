@@ -28,11 +28,14 @@ export default function Loader({ images = [], hero }) {
   useLayoutEffect(() => {
     if (!active) return undefined;
     const html = document.documentElement;
+    const previousOverflow = html.style.overflow;
+    const previousScrollRestoration = history.scrollRestoration;
     history.scrollRestoration = 'manual';
     window.scrollTo(0, 0);
     html.style.overflow = 'hidden';
     return () => {
-      html.style.overflow = '';
+      html.style.overflow = previousOverflow;
+      history.scrollRestoration = previousScrollRestoration;
     };
   }, [active]);
 
@@ -104,9 +107,10 @@ export default function Loader({ images = [], hero }) {
             </div>
           ))}
         </div>
-        <p ref={introRef} className="pointer-events-none absolute inset-0 z-10 flex flex-col gap-5 items-center justify-center text-center leading-[0.88] text-white opacity-0 mix-blend-difference">
-          <span className='text-[clamp(3rem,9vw,8rem)] tracking-medium font-footlight'>LET&apos;S MAKE</span>
-          <span className='text-sm tracking-widest font-sans'>another photo experience</span>
+        <p ref={introRef} className="pointer-events-none absolute inset-0 z-10 text-center leading-[0.88] text-white opacity-0 mix-blend-difference">
+          <span className='absolute inset-x-0 top-1/2 -translate-y-1/2 text-[clamp(3rem,9vw,8rem)] tracking-medium font-thin font-footlight'>Let&apos;s make</span>
+          <span className='absolute inset-x-0 top-1/2 -translate-y-1/2 text-[clamp(3rem,9vw,8rem)] tracking-medium font-thin font-footlight'>another</span>
+          <span className='absolute inset-x-0 top-1/2 -translate-y-1/2 text-[clamp(3rem,9vw,8rem)] tracking-medium font-thin font-footlight'>photo <br /> experience</span>
         </p>
       </div>
 

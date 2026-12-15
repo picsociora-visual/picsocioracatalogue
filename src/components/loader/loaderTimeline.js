@@ -33,6 +33,13 @@ export function playLoader({
   const dealtMedia = dealt.map((tile) =>
     tile.querySelector("[data-tile-media]"),
   );
+  const introLines = intro.querySelectorAll("span");
+  const cardsStart = 0.15;
+  const cardDuration = 2.05;
+  const cardStagger = 0.3;
+  const cardSequenceDuration =
+    cardDuration + Math.max(cards.length - 1, 0) * cardStagger;
+  const introLineInterval = cardSequenceDuration / introLines.length;
   const landingSpot = (i) => {
     const media = dealtMedia[i].getBoundingClientRect();
     const origin = stack.getBoundingClientRect();
@@ -56,12 +63,29 @@ export function playLoader({
 
   const tl = gsap.timeline({ defaults: { ease: "expo.out" }, onComplete });
 
+  gsap.set(introLines, { autoAlpha: 0, y: 18 });
   tl.fromTo(
     intro,
     { autoAlpha: 0 },
     { autoAlpha: 1, duration: 0.8, ease: "power1.out" },
     0,
   );
+  introLines.forEach((line, index) => {
+    const start = cardsStart + index * introLineInterval;
+    tl.to(
+      line,
+      { autoAlpha: 1, y: 0, duration: 0.45, ease: "power2.out" },
+      start,
+    );
+    if (index < introLines.length - 1) {
+      const nextStart = cardsStart + (index + 1) * introLineInterval;
+      tl.to(
+        line,
+        { autoAlpha: 0, y: -16, duration: 0.25, ease: "power1.in" },
+        nextStart - 0.25,
+      );
+    }
+  });
   tl.to(
     cards,
     {
@@ -70,10 +94,10 @@ export function playLoader({
       rotationX: 0,
       scale: 1,
       rotation: (i) => (i === cards.length - 1 ? 0 : gsap.utils.random(-5, 5)),
-      duration: 2.05,
-      stagger: 0.3,
+      duration: cardDuration,
+      stagger: cardStagger,
     },
-    "<",
+    cardsStart,
   );
 
   tl.addLabel("deal", "+=0.15");

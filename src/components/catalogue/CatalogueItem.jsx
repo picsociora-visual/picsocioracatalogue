@@ -15,13 +15,13 @@ export default function CatalogueItem({ image, index, slot }) {
       className={`${slot.mobile} ${slot.place} ${slot.shift} ${categorySize[image.category] ?? categorySize.reg}`}
     >
       <figure>
-        <div className="bg-black/5">
+        <div className={`overflow-hidden bg-black/5 ${slot.aspect}`}>
           <img
             src={image.src}
             alt={image.alt ?? ''}
             loading="lazy"
             decoding="async"
-            className="block h-auto w-full object-cover"
+            className="block h-full w-full object-cover"
           />
         </div>
         <figcaption className="mt-1.5 flex justify-between gap-3 font-mono text-[11px] uppercase text-black/70">

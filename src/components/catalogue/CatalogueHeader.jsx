@@ -13,19 +13,19 @@ export default function CatalogueHeader({ year, count }) {
       </div>
 
       <div data-catalogue-title="" className="mt-14 grid grid-cols-1 items-end gap-6 sm:mt-24 md:grid-cols-12">
-        <p className="hidden font-mono text-xs uppercase leading-snug md:col-span-3 md:block">
+        <p className="hidden font-mono text-xs uppercase leading-snug md:col-span-2 md:block">
           Curated
           <br />
           collections
         </p>
-        <h2 className="text-center md:col-span-6">
+        <h2 className="text-center md:col-span-8">
           <span className="block font-mono text-xl italic sm:text-3xl">PicSociora</span>
-          <span className="block whitespace-nowrap text-[2.4rem] leading-none tracking-tight sm:text-7xl">
+          <span className="block whitespace-nowrap text-[clamp(1.65rem,6.5vw,5rem)] leading-none tracking-tight">
             Image Catalogue
           </span>
-          <span className="mt-1 block text-[2.4rem] leading-none tracking-tight sm:text-7xl">—{year}</span>
+          <span className="mt-1 block text-[clamp(1.65rem,6.5vw,5rem)] leading-none tracking-tight">—{year}</span>
         </h2>
-        <p className="hidden text-right font-mono text-xs uppercase leading-snug md:col-span-3 md:block">
+        <p className="hidden text-right font-mono text-xs uppercase leading-snug md:col-span-2 md:block">
           {count} frames
           <br />
           by &amp; for real people

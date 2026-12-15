@@ -14,10 +14,10 @@ function ContactLink({ kind, value }) {
 // Name and subtitle, then phone and email (clickable once they hold real values).
 export default function ContactBlock({ title, subtitle, phone, email, children }) {
   return (
-    <div className="text-sm leading-tight">
-      <p className="text-paper">{title}</p>
-      <p className="text-paper/50">{subtitle}</p>
-      <div className="mt-4 text-paper/50">
+    <div className="break-words text-sm leading-tight">
+      {title && <p className="text-paper">{title}</p>}
+      {subtitle && <p className="text-paper/50">{subtitle}</p>}
+      <div className="mt-4 text-paper/80">
         <ContactLink kind="phone" value={phone} />
         <ContactLink kind="email" value={email} />
       </div>

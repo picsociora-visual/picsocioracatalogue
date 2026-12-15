@@ -17,7 +17,7 @@ function App() {
   const [hero, setHero] = useState(null);
 
   return (
-    <div className="relative min-h-screen w-full bg-white font-sans text-neutral-950">
+    <div className="relative min-h-svh w-full bg-white font-sans text-neutral-950">
       <Loader images={highlights} hero={hero} />
       <SiteHeader />
 

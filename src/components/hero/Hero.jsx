@@ -7,13 +7,16 @@ import './hero.css';
 
 const RESIZE_DELAY = 150;
 
-/** Size of the hero, re-measured (debounced) when the window resizes. */
+/** Size of the hero, re-measured (debounced) whenever its box changes. */
 function useSize(ref) {
   const [size, setSize] = useState(null);
 
   useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return undefined;
+
     const measure = () => {
-      const { width, height } = ref.current.getBoundingClientRect();
+      const { width, height } = element.getBoundingClientRect();
       setSize(previous =>
         previous?.width === width && previous?.height === height ? previous : { width, height }
       );
@@ -21,14 +24,15 @@ function useSize(ref) {
     measure();
 
     let timer;
-    const onResize = () => {
+    const observer = new ResizeObserver(() => {
       clearTimeout(timer);
       timer = setTimeout(measure, RESIZE_DELAY);
-    };
-    window.addEventListener('resize', onResize);
+    });
+    observer.observe(element);
+
     return () => {
       clearTimeout(timer);
-      window.removeEventListener('resize', onResize);
+      observer.disconnect();
     };
   }, [ref]);
 
