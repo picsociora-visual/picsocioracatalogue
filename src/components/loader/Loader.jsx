@@ -108,9 +108,9 @@ export default function Loader({ images = [], hero }) {
           ))}
         </div>
         <p ref={introRef} className="pointer-events-none absolute inset-0 z-10 text-center leading-[0.88] text-white opacity-0 mix-blend-difference">
-          <span className='absolute inset-x-0 top-1/2 -translate-y-1/2 text-[clamp(3rem,10vw,8rem)] tracking-medium font-thin font-footlight'>Let&apos;s make</span>
-          <span className='absolute inset-x-0 top-1/2 -translate-y-1/2 text-[clamp(3rem,10vw,8rem)] tracking-medium font-thin font-footlight'>another</span>
-          <span className='absolute inset-x-0 top-1/2 -translate-y-1/2 text-[clamp(3rem,10vw,8rem)] tracking-medium font-thin font-footlight'>photo <br /> experience</span>
+          <span className='absolute inset-0 flex items-center justify-center px-4 text-[clamp(5rem,12vw,10rem)] tracking-medium font-thin font-footlight'>Let&apos;s make</span>
+          <span className='absolute inset-0 flex items-center justify-center px-4 text-[clamp(5rem,12vw,10rem)] tracking-medium font-thin font-footlight'>another</span>
+          <span className='absolute inset-0 flex items-center justify-center px-4 text-[clamp(5rem,12vw,10rem)] tracking-medium font-thin font-footlight'>photo <br /> experience</span>
         </p>
         <p className="pointer-events-none absolute inset-x-4 bottom-2 z-10 flex items-center justify-between font-mono text-[11px] text-black/50">
           <span>Photo Catalogue</span>
