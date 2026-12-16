@@ -43,6 +43,7 @@ export default function GridTile({ ref, image, number, total, width, mediaHeight
           <img
             src={image.src}
             alt={title}
+            loading="lazy"
             className="size-full object-cover"
             draggable="false"
             decoding="async"

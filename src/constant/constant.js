@@ -3,7 +3,7 @@ import tiktokIcon from "../assets/svg/tik-tok.svg";
 import whatsappIcon from "../assets/svg/whatsapp.svg";
 
 // Logo in public/.
-export const LOGO_SRC = `${import.meta.env.BASE_URL}picsociora.png`;
+export const LOGO_SRC = `${import.meta.env.BASE_URL}picsociora.webp`;
 
 export const STUDIO = {
   phone: "+62 815-5467-3064",

@@ -1,9 +1,8 @@
-// Web-sized copies made by `npm run optimize-images` (originals stay in this folder).
-// Re-run that script after adding or replacing photos.
+// Web-sized WebP copies for the site; source photos stay untouched.
 
 const fileId = (index) => `PCS${String(index + 1).padStart(4, "0")}`;
 
-const highlightModules = import.meta.glob("./optimized/reg/highlight/*.jpg", {
+const highlightModules = import.meta.glob("./optimized/reg/highlight/*.webp", {
   eager: true,
   import: "default",
 });
@@ -17,7 +16,7 @@ const highlights = Object.entries(highlightModules)
 export { highlights };
 
 // Include images in each category folder, excluding the separate highlights.
-const catalogueModules = import.meta.glob("./optimized/**/*.jpg", {
+const catalogueModules = import.meta.glob("./optimized/**/*.webp", {
   eager: true,
   import: "default",
 });

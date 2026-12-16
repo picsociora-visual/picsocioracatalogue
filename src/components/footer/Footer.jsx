@@ -1,13 +1,20 @@
-import footerImage from '../../assets/footer.jpg.jpeg';
+import footerImage from '../../assets/footer.webp';
 import { SOCIALS, STUDIO } from '../../constant/constant';
 import ContactBlock from './ContactBlock';
 
 export default function Footer() {
   return (
     <footer
-      style={{ backgroundImage: `url("${footerImage}")` }}
-      className="relative isolate flex min-h-screen flex-col justify-end overflow-hidden bg-[position:32%_center] bg-cover bg-no-repeat px-4 pb-8 pt-20 text-paper sm:bg-center sm:px-8 sm:pb-10"
+      className="relative isolate flex min-h-screen flex-col justify-end overflow-hidden px-4 pb-8 pt-20 text-paper sm:px-8 sm:pb-10"
     >
+      <img
+        src={footerImage}
+        alt=""
+        aria-hidden="true"
+        loading="lazy"
+        decoding="async"
+        className="absolute inset-0 block size-full object-cover object-[32%_center] sm:object-center"
+      />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent"
