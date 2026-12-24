@@ -18,7 +18,7 @@ export default function CatalogueItem({ image, index, slot }) {
         <div className={`overflow-hidden bg-black/5 ${slot.aspect}`}>
           <img
             src={image.src}
-            alt={image.alt ?? ''}
+            alt={image.title ?? image.alt ?? ''}
             loading="lazy"
             decoding="async"
             className="block h-full w-full object-cover"
@@ -28,6 +28,14 @@ export default function CatalogueItem({ image, index, slot }) {
           <span>{pad(index + 1)}</span>
           <span className="truncate">{image.alt}</span>
         </figcaption>
+        {(image.location || image.date || image.description) && (
+          <div className="mt-1 grid gap-1 font-mono text-[10px] uppercase text-black/55">
+            {(image.location || image.date) && (
+              <span>{[image.location, image.date].filter(Boolean).join(' / ')}</span>
+            )}
+            {image.description && <p className="font-sans text-xs normal-case leading-relaxed text-black/70">{image.description}</p>}
+          </div>
+        )}
       </figure>
     </li>
   );

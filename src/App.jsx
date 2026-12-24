@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { catalogue, highlights } from './assets/index.js';
+import AdminDashboard from './components/admin/AdminDashboard';
 import Catalogue from './components/catalogue/Catalogue';
 import Footer from './components/footer/Footer';
 import Hero from './components/hero/Hero';
@@ -11,7 +12,7 @@ import { useSmoothScroll } from './hooks/useSmoothScroll';
 // Every photo for the hero and catalogue, highlights first.
 const allImages = [...highlights, ...catalogue];
 
-function App() {
+function Portfolio() {
   useSmoothScroll();
   // The hero section element, once its grid is laid out; the Loader animates into it.
   const [hero, setHero] = useState(null);
@@ -29,6 +30,11 @@ function App() {
       <Footer />
     </div>
   );
+}
+
+function App() {
+  const isAdminRoute = window.location.pathname.replace(/\/+$/, '') === '/admin';
+  return isAdminRoute ? <AdminDashboard /> : <Portfolio />;
 }
 
 export default App;
