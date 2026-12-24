@@ -2,7 +2,7 @@
 
 ## Photography dashboard
 
-The private dashboard is available at `/admin` on the Cloudflare Pages deployment. It lets an administrator prepare photos and publish them to the `main` branch. The existing GitHub Pages site and deployment workflow remain in place; publishing updates the source branch, which triggers the site build.
+The private dashboard is available at `/admin` on the Cloudflare Pages deployment. It lets an administrator prepare photos and publish them to the `main` branch. GitHub Pages only serves the public static catalogue; its `/admin` route cannot sign in or publish photos. Publishing on Cloudflare Pages updates the source branch, which triggers the site build.
 
 ### Set up Cloudflare Pages
 

@@ -37,6 +37,9 @@ async function request(path, options = {}) {
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
+    if (response.status === 405) {
+      throw new Error('This site does not provide the dashboard API. Open /admin on your Cloudflare Pages deployment; GitHub Pages only serves the public catalogue.');
+    }
     throw new Error(result.error || 'Something went wrong. Please try again.');
   }
   return result;
