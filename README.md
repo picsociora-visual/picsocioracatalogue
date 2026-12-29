@@ -2,27 +2,27 @@
 
 ## Photography dashboard
 
-The private dashboard is available at `/admin` on the Cloudflare Pages deployment. It lets an administrator prepare photos and publish them to the `main` branch. GitHub Pages only serves the public static catalogue; its `/admin` route cannot sign in or publish photos. Publishing on Cloudflare Pages updates the source branch, which triggers the site build.
+The public catalogue stays on GitHub Pages at <https://picsociora.my.id/>. The private dashboard and its API run on Vercel at <https://studio.picsociora.my.id/>. The dashboard requires a password; a separate URL is not an access-control mechanism.
 
-### Set up Cloudflare Pages
+### Set up Vercel
 
-1. In Cloudflare, create a Pages project connected to this GitHub repository and the `main` branch.
-2. Set the build command to `npm run build` and the output directory to `dist`. Keep the repository root as the project root so Cloudflare discovers `functions/api/[[path]].js`.
-3. In the Pages project settings, add these production variables:
+1. The Vercel project `picsocioracatalogue` is already created and deployed. Its build command is `npm run build`, output directory is `dist`, and `vercel.json` configures Vite and API routing.
+2. Configure these Vercel environment variables for Preview and Production:
    - `GITHUB_OWNER`: `picsociora-visual`
    - `GITHUB_REPO`: `picsocioracatalogue`
    - `GITHUB_BRANCH`: `main`
-4. Add these as encrypted secrets, not frontend build variables:
+3. Add these as encrypted Vercel environment variables, never as `VITE_*` variables:
    - `GITHUB_TOKEN`: a fine-grained GitHub token limited to this repository, with **Contents: read and write** permission.
    - `ADMIN_PASSWORD`: a unique, strong password for the photographer.
    - `SESSION_SECRET`: a random secret of at least 32 characters. Generate one with `node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"`.
-5. Redeploy the Pages project, then open its URL followed by `/admin`. Add a custom domain to the Pages project if you want a stable dashboard address.
+4. Redeploy after setting the variables and verify sign-in, upload, and publishing on the protected Vercel preview.
+5. Once the variables are configured, finish connecting `studio.picsociora.my.id`: add a CNAME at your DNS provider with host `studio` and target `28aa44f0fc828959.vercel-dns-017.com`. Keep the apex `picsociora.my.id` pointed at GitHub Pages; do not change its nameservers. Verify that the GitHub Pages catalogue updates after a photo publication.
 
-Cloudflare Pages Functions serves the API on the same origin as the dashboard. The GitHub token stays in Cloudflare, and the dashboard uses an HTTP-only, secure session cookie. Do not set `VITE_*` variables for credentials or expose the GitHub token in the frontend.
+The current Vercel deployment was uploaded directly from the CLI. For automatic Vercel deployments after code changes, install Vercel's GitHub App and connect this repository in the Vercel project settings. Photo publishing does not depend on that integration; it commits to GitHub and triggers the existing Pages workflow.
 
-The dashboard resizes photos to WebP in the browser before sending them. It accepts JPG, JPEG, PNG, and WebP files up to 15 MB each, and publishes up to 10 photos together. Admins can drop photos into separate Highlights, Close-ups, Group photos, and Regular photos sections; highlight uploads can include multiple photos. New photo details are stored in `src/assets/portfolio.json`; optimized images are added under `src/assets/optimized/`. The public catalogue reads those files on its next build.
+The Vercel Function keeps the GitHub token server-side and uses an HTTP-only, secure session cookie. Do not expose the token in frontend build variables or commit secrets to the repository.
 
-For production, also configure a Cloudflare rate-limiting rule for `/api/auth/login`. The function applies a basic per-isolate request limit; an edge rule provides a shared limit across isolates.
+The dashboard accepts JPG, JPEG, PNG, and WebP source images up to 15 MB each, optimizes them to WebP in the browser, and publishes up to 10 photos sequentially. Each optimized photo is sent in its own request to stay within Vercel's default request-body limit. Admins can drop photos into Highlights, Close-ups, Group photos, and Regular photos sections. New photo details are stored in `src/assets/portfolio.json`; optimized images are added under `src/assets/optimized/`. GitHub Pages publishes them on the next site build.
 
 ### Test locally
 
@@ -32,19 +32,8 @@ npm run lint
 npm run build
 ```
 
-The admin API requires Cloudflare Pages environment variables and secrets, so its publishing workflow can only be exercised on a configured Pages deployment. Use the Cloudflare deployment's `/admin` URL to verify sign-in, upload, publish, and the updated public catalogue.
-
-## Local development
-
-```sh
-npm ci
-npm run dev
-```
-
-Create a production build with `npm run build`.
+`npm run dev` starts the Vite frontend only; it does not run the admin API. To test the API locally, use `npx vercel dev` after configuring the required environment variables with Vercel. Never place production secrets in frontend variables.
 
 ## GitHub Pages
 
-The site is deployed from the `main` branch with GitHub Actions. In the repository settings, open **Pages** and set **Build and deployment → Source** to **GitHub Actions**. Each push to `main` then builds and deploys the site.
-
-The published site is available at <https://picsociora-visual.github.io/picsocioracatalogue/>.
+The public site is deployed from the `main` branch with GitHub Actions. In the repository settings, open **Pages** and set **Build and deployment → Source** to **GitHub Actions**. Each push to `main` then builds and deploys the catalogue.

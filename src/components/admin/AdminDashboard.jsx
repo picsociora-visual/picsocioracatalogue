@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
-const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 const MAX_IMAGES = 10;
 const API_BASE = '/api';
 
@@ -38,7 +37,7 @@ async function request(path, options = {}) {
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
     if (response.status === 405) {
-      throw new Error('This site does not provide the dashboard API. Open /admin on your Cloudflare Pages deployment; GitHub Pages only serves the public catalogue.');
+      throw new Error('This site does not provide the dashboard API. Open https://studio.picsociora.my.id; GitHub Pages only serves the public catalogue.');
     }
     throw new Error(result.error || 'Something went wrong. Please try again.');
   }
@@ -284,19 +283,15 @@ function AdminDashboard() {
     setPublishing(true);
     setUploadProgress(0);
 
+    const publishedDrafts = [];
     try {
-      const entries = [];
-      const formData = new FormData();
-      let totalBytes = 0;
       for (let index = 0; index < drafts.length; index += 1) {
         const draft = drafts[index];
         setUploadMessage(`Preparing photo ${index + 1} of ${drafts.length}`);
         const photo = await optimizePhoto(draft.file);
-        totalBytes += photo.size;
-        if (totalBytes > MAX_UPLOAD_BYTES) {
-          throw new Error('These photos are too large to publish together. Select fewer photos or smaller files.');
-        }
-        entries.push({
+        const formData = new FormData();
+        formData.append('photos', photo, `${draft.slug}.webp`);
+        formData.append('entries', JSON.stringify([{
           title: draft.title.trim(),
           description: draft.description.trim(),
           category: draft.category,
@@ -304,21 +299,32 @@ function AdminDashboard() {
           location: draft.location.trim(),
           slug: draft.slug.trim(),
           featured: draft.featured,
+        }]));
+        setUploadMessage(`Publishing photo ${index + 1} of ${drafts.length}`);
+        await publishPhotos(formData, progress => {
+          setUploadProgress(Math.round(((index + progress / 100) / drafts.length) * 100));
         });
-        formData.append('photos', photo, `${draft.slug}.webp`);
+        publishedDrafts.push(draft);
       }
-      formData.append('entries', JSON.stringify(entries));
-      setUploadMessage('Publishing your photos');
-      const result = await publishPhotos(formData, setUploadProgress);
-      drafts.forEach(draft => {
+      publishedDrafts.forEach(draft => {
         URL.revokeObjectURL(draft.preview);
         objectUrls.current.delete(draft.preview);
       });
       setDrafts([]);
-      setNotice(result.message || 'Your photos are published.');
+      setNotice(`${publishedDrafts.length} ${publishedDrafts.length === 1 ? 'photo is' : 'photos are'} published.`);
       setUploadMessage('');
       await refreshOverview();
     } catch (error) {
+      if (publishedDrafts.length) {
+        const publishedIds = new Set(publishedDrafts.map(draft => draft.id));
+        publishedDrafts.forEach(draft => {
+          URL.revokeObjectURL(draft.preview);
+          objectUrls.current.delete(draft.preview);
+        });
+        setDrafts(current => current.filter(draft => !publishedIds.has(draft.id)));
+        setNotice(`${publishedDrafts.length} ${publishedDrafts.length === 1 ? 'photo was' : 'photos were'} published. The remaining photos are still selected.`);
+        await refreshOverview();
+      }
       setPublishError(error.message);
       setUploadMessage('');
     } finally {
@@ -444,7 +450,7 @@ function AdminDashboard() {
             <div className="flex items-end justify-between gap-4">
               <div>
                 <h2 className="text-xl font-medium tracking-tight" id="upload-heading">Upload photographs</h2>
-                <p className="mt-1 text-sm leading-6 text-neutral-600">Drop photos into the matching section. Choose up to {MAX_IMAGES} photos total.</p>
+                <p className="mt-1 text-sm leading-6 text-neutral-600">Drop photos into the matching section. Choose up to {MAX_IMAGES} photos total; they publish one at a time.</p>
               </div>
               {drafts.length > 0 && <span className="shrink-0 text-sm text-neutral-500">{drafts.length} selected</span>}
             </div>

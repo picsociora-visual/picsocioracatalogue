@@ -33,7 +33,11 @@ function Portfolio() {
 }
 
 function App() {
-  const isAdminRoute = window.location.pathname.replace(/\/+$/, '') === '/admin';
+  const adminPath = window.location.pathname.replace(/\/+$/, '');
+  const isAdminRoute =
+    window.location.hostname === 'studio.picsociora.my.id' ||
+    adminPath === '/studio' ||
+    adminPath === '/admin';
   return isAdminRoute ? <AdminDashboard /> : <Portfolio />;
 }
 

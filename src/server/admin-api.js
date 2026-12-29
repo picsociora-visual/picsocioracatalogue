@@ -36,7 +36,10 @@ function requireSameOrigin(request) {
 
 function rateLimit(request, action, limit, windowSeconds) {
   const now = Date.now();
-  const address = request.headers.get('CF-Connecting-IP') || 'unknown';
+  const address =
+    request.headers.get('x-real-ip') ||
+    request.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
+    'unknown';
   const key = `${action}:${address}`;
   const current = rateLimits.get(key);
   if (!current || current.resetAt <= now) {
@@ -351,7 +354,7 @@ async function handleOverview(env) {
 
 async function handlePublish(request, env) {
   requireSameOrigin(request);
-  rateLimit(request, 'publish', 6, 60);
+  rateLimit(request, 'publish', 20, 60);
   requireGitHubConfiguration(env);
   const contentLength = Number(request.headers.get('Content-Length') || 0);
   if (contentLength > MAX_REQUEST_BYTES) {
@@ -487,7 +490,7 @@ async function handleRequest(request, env) {
   throw new ApiError(404, 'That page could not be found.');
 }
 
-export async function onRequest({ request, env }) {
+export async function handleAdminApi(request, env) {
   try {
     return await handleRequest(request, env);
   } catch (error) {

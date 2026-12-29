@@ -1,0 +1,7 @@
+.env*
+.dev.vars*
+.git
+.vercel
+node_modules
+dist
+dist.zip
