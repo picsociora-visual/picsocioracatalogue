@@ -219,6 +219,28 @@ async function getRepositoryState(env) {
   return { branch, headSha, baseTreeSha: headCommit.tree.sha, tree: tree.tree, portfolio };
 }
 
+async function commitRepositoryChanges(env, state, treeEntries, message) {
+  const tree = await githubRequest(env, repositoryPath(env, '/git/trees'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ base_tree: state.baseTreeSha, tree: treeEntries }),
+  });
+  const commit = await githubRequest(env, repositoryPath(env, '/git/commits'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      message,
+      tree: tree.sha,
+      parents: [state.headSha],
+    }),
+  });
+  await githubRequest(env, repositoryPath(env, `/git/refs/heads/${encodeURIComponent(state.branch)}`), {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sha: commit.sha, force: false }),
+  });
+}
+
 function bytesToBase64(bytes) {
   let binary = '';
   const chunkSize = 0x8000;
@@ -230,6 +252,33 @@ function bytesToBase64(bytes) {
 
 function safeSlug(value) {
   return typeof value === 'string' && value.length <= 80 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+}
+
+function uniqueSlug(filename, usedSlugs) {
+  const base = filename
+    .replace(/\.webp$/i, '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 80)
+    .replace(/-+$/g, '') || 'photo';
+  let slug = base;
+  let suffix = 2;
+  while (usedSlugs.has(slug)) {
+    const tail = `-${suffix}`;
+    slug = `${base.slice(0, 80 - tail.length).replace(/-+$/g, '')}${tail}`;
+    suffix += 1;
+  }
+  return slug;
+}
+
+function isOptimizedPhotoPath(path) {
+  const match = typeof path === 'string'
+    ? path.match(/^src\/assets\/optimized\/(reg|group|closeup)\/(.+\.webp)$/i)
+    : null;
+  return Boolean(match && match[2].split('/').every(segment => segment && segment !== '.' && segment !== '..'));
 }
 
 function stripControlCharacters(value, preserveLineBreaks = false) {
@@ -250,7 +299,7 @@ function cleanText(value) {
   return stripControlCharacters(value).replace(/\s+/g, ' ').trim();
 }
 
-function validateEntry(entry) {
+function validateEntry(entry, allowMissingDate = false) {
   if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
     throw new ApiError(400, 'A photo has missing details. Review the selected photos and try again.');
   }
@@ -268,10 +317,15 @@ function validateEntry(entry) {
   if (!VALID_CATEGORIES.has(entry.category)) {
     throw new ApiError(400, 'Choose a valid photo category.');
   }
-  const date = typeof entry.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry.date)
+  const date = allowMissingDate && entry.date === ''
+    ? ''
+    : typeof entry.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry.date)
     ? new Date(`${entry.date}T00:00:00.000Z`)
     : null;
-  if (!date || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== entry.date) {
+  if (
+    date === null ||
+    (date !== '' && (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== entry.date))
+  ) {
     throw new ApiError(400, 'Add a valid photography date.');
   }
   if (typeof entry.location !== 'string' || location.length > 100) {
@@ -338,6 +392,21 @@ async function handleLogin(request, env) {
   );
 }
 
+async function readJsonObject(request, sizeMessage, bodyMessage) {
+  const contentLength = Number(request.headers.get('Content-Length') || 0);
+  if (contentLength > 16 * 1024) throw new ApiError(413, sizeMessage);
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    throw new ApiError(400, bodyMessage);
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new ApiError(400, bodyMessage);
+  }
+  return body;
+}
+
 async function handleOverview(env) {
   requireGitHubConfiguration(env);
   const state = await getRepositoryState(env);
@@ -356,16 +425,22 @@ async function handleOverview(env) {
       const assetPath = `./optimized/${category}/${relativePath}`;
       const photo = uploadedPhotos.get(assetPath);
       const filename = relativePath.split('/').pop();
-      const section = photo?.featured || (category === 'reg' && relativePath.toLowerCase().startsWith('highlight/'))
+      const featured = photo?.featured || (category === 'reg' && relativePath.toLowerCase().startsWith('highlight/'));
+      const section = featured
         ? 'highlight'
         : category;
       const rawPath = item.path.split('/').map(encodeURIComponent).join('/');
 
       return {
         path: item.path,
+        category,
         section,
         title: photo?.title || filename.replace(/\.webp$/i, '').replace(/[-_]+/g, ' '),
+        description: photo?.description || '',
+        date: photo?.date || '',
         location: photo?.location || '',
+        slug: photo?.slug || '',
+        featured: Boolean(featured),
         publishedAt: photo?.publishedAt || null,
         src: `https://raw.githubusercontent.com/${encodeURIComponent(env.GITHUB_OWNER)}/${encodeURIComponent(env.GITHUB_REPO)}/${branchPath}/${rawPath}`,
       };
@@ -375,7 +450,113 @@ async function handleOverview(env) {
     .sort((left, right) => right.publishedAt.localeCompare(left.publishedAt))
     .slice(0, 6)
     .map(({ title, category, location, slug, publishedAt }) => ({ title, category, location, slug, publishedAt }));
-  return jsonResponse({ totalPhotographs, totalUploads: state.portfolio.length, recentUploads, assetPhotos });
+  const totalUploads = state.portfolio.filter(item => typeof item.publishedAt === 'string').length;
+  return jsonResponse({ totalPhotographs, totalUploads, recentUploads, assetPhotos });
+}
+
+async function handleUpdatePhoto(request, env) {
+  requireSameOrigin(request);
+  rateLimit(request, 'update', 20, 60);
+  requireGitHubConfiguration(env);
+  const body = await readJsonObject(request, 'The photo details are too large.', 'Photo details could not be read.');
+  if (!isOptimizedPhotoPath(body.path)) {
+    throw new ApiError(400, 'Choose a photo from the catalogue to update.');
+  }
+
+  const state = await getRepositoryState(env);
+  const photoFile = state.tree.find(item => item.type === 'blob' && item.path === body.path);
+  if (!photoFile) throw new ApiError(404, 'That photo is no longer in the catalogue. Refresh and try again.');
+
+  const currentManifestPath = `./${body.path.slice('src/assets/'.length)}`;
+  const currentPhoto = state.portfolio.find(photo => photo.path === currentManifestPath);
+  const usedSlugs = new Set(
+    state.portfolio
+      .filter(photo => photo.path !== currentManifestPath)
+      .map(photo => photo.slug)
+  );
+  const filename = body.path.split('/').pop();
+  const entry = validateEntry({
+    ...body,
+    slug: currentPhoto?.slug || uniqueSlug(filename, usedSlugs),
+  }, true);
+  if (entry.featured && entry.category !== 'reg') {
+    throw new ApiError(400, 'Highlights must use the Regular photo category.');
+  }
+  if (usedSlugs.has(entry.slug)) {
+    throw new ApiError(409, 'Another photo already uses that photo link. Refresh and try again.');
+  }
+
+  const currentCategory = body.path.split('/')[3].toLowerCase();
+  const isNestedHighlight = currentCategory === 'reg' && body.path.toLowerCase().includes('/highlight/');
+  const shouldMoveToCategoryRoot =
+    currentCategory !== entry.category || (isNestedHighlight && !entry.featured);
+  let nextPath = body.path;
+  if (shouldMoveToCategoryRoot) {
+    const extension = '.webp';
+    const basename = filename.slice(0, -extension.length);
+    let targetFilename = filename;
+    let suffix = 2;
+    nextPath = `src/assets/optimized/${entry.category}/${targetFilename}`;
+    while (state.tree.some(item => item.path === nextPath)) {
+      targetFilename = `${basename}-${suffix}${extension}`;
+      nextPath = `src/assets/optimized/${entry.category}/${targetFilename}`;
+      suffix += 1;
+    }
+  }
+
+  const nextManifestPath = `./${nextPath.slice('src/assets/'.length)}`;
+  const updatedPhoto = {
+    ...(currentPhoto || {}),
+    ...entry,
+    path: nextManifestPath,
+  };
+  const portfolio = currentPhoto
+    ? state.portfolio.map(photo => photo.path === currentManifestPath ? updatedPhoto : photo)
+    : [...state.portfolio, updatedPhoto];
+  const treeEntries = [];
+  if (nextPath !== body.path) {
+    treeEntries.push({ path: nextPath, mode: '100644', type: 'blob', sha: photoFile.sha });
+    treeEntries.push({ path: body.path, mode: '100644', type: 'blob', sha: null });
+  }
+  const portfolioBlob = await githubRequest(env, repositoryPath(env, '/git/blobs'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content: `${JSON.stringify(portfolio, null, 2)}\n`, encoding: 'utf-8' }),
+  });
+  treeEntries.push({ path: PORTFOLIO_PATH, mode: '100644', type: 'blob', sha: portfolioBlob.sha });
+
+  await commitRepositoryChanges(env, state, treeEntries, `Update photography: ${entry.title}`);
+  return jsonResponse({ updated: true, message: 'Photo updated.' });
+}
+
+async function handleDeletePhoto(request, env) {
+  requireSameOrigin(request);
+  rateLimit(request, 'delete', 20, 60);
+  requireGitHubConfiguration(env);
+  const body = await readJsonObject(request, 'The photo request is too large.', 'Photo request could not be read.');
+  if (!isOptimizedPhotoPath(body.path)) {
+    throw new ApiError(400, 'Choose a photo from the catalogue to delete.');
+  }
+
+  const state = await getRepositoryState(env);
+  const photoFile = state.tree.find(item => item.type === 'blob' && item.path === body.path);
+  if (!photoFile) throw new ApiError(404, 'That photo is no longer in the catalogue. Refresh and try again.');
+
+  const manifestPath = `./${body.path.slice('src/assets/'.length)}`;
+  const portfolio = state.portfolio.filter(photo => photo.path !== manifestPath);
+  const treeEntries = [{ path: body.path, mode: '100644', type: 'blob', sha: null }];
+  if (portfolio.length !== state.portfolio.length) {
+    const portfolioBlob = await githubRequest(env, repositoryPath(env, '/git/blobs'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: `${JSON.stringify(portfolio, null, 2)}\n`, encoding: 'utf-8' }),
+    });
+    treeEntries.push({ path: PORTFOLIO_PATH, mode: '100644', type: 'blob', sha: portfolioBlob.sha });
+  }
+
+  const filename = body.path.split('/').pop().replace(/\.webp$/i, '');
+  await commitRepositoryChanges(env, state, treeEntries, `Delete photography: ${filename}`);
+  return jsonResponse({ deleted: true, message: 'Photo deleted from the catalogue.' });
 }
 
 async function handlePublish(request, env) {
@@ -465,25 +646,12 @@ async function handlePublish(request, env) {
   });
   treeEntries.push({ path: PORTFOLIO_PATH, mode: '100644', type: 'blob', sha: portfolioBlob.sha });
 
-  const tree = await githubRequest(env, repositoryPath(env, '/git/trees'), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ base_tree: state.baseTreeSha, tree: treeEntries }),
-  });
-  const commit = await githubRequest(env, repositoryPath(env, '/git/commits'), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      message: `Publish photography: ${validatedEntries.map(entry => entry.title).slice(0, 3).join(', ')}`,
-      tree: tree.sha,
-      parents: [state.headSha],
-    }),
-  });
-  await githubRequest(env, repositoryPath(env, `/git/refs/heads/${encodeURIComponent(state.branch)}`), {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sha: commit.sha, force: false }),
-  });
+  await commitRepositoryChanges(
+    env,
+    state,
+    treeEntries,
+    `Publish photography: ${validatedEntries.map(entry => entry.title).slice(0, 3).join(', ')}`
+  );
 
   return jsonResponse({ published: newEntries.length, message: `${newEntries.length} ${newEntries.length === 1 ? 'photo is' : 'photos are'} published.` });
 }
@@ -513,6 +681,8 @@ async function handleRequest(request, env) {
     return handleOverview(env);
   }
   if (url.pathname === '/api/admin/publish' && method === 'POST') return handlePublish(request, env);
+  if (url.pathname === '/api/admin/update' && method === 'POST') return handleUpdatePhoto(request, env);
+  if (url.pathname === '/api/admin/delete' && method === 'POST') return handleDeletePhoto(request, env);
   throw new ApiError(404, 'That page could not be found.');
 }
 

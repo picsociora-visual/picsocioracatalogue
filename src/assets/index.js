@@ -2,6 +2,7 @@
 import uploadedPhotos from "./portfolio.json";
 
 const fileId = (index) => `PCS${String(index + 1).padStart(4, "0")}`;
+const uploadedPaths = new Set(uploadedPhotos.map(photo => photo.path));
 
 const highlightModules = import.meta.glob("./optimized/reg/highlight/*.webp", {
   eager: true,
@@ -9,11 +10,14 @@ const highlightModules = import.meta.glob("./optimized/reg/highlight/*.webp", {
 });
 const baseHighlights = Object.entries(highlightModules)
   .sort(([a], [b]) => a.localeCompare(b))
-  .map(([, src], index) => ({
+  .map(([path, src], index) => ({
+    path,
     src,
     alt: fileId(index),
     category: "reg",
-  }));
+  }))
+  .filter(photo => !uploadedPaths.has(photo.path))
+  .map(({ src, alt, category }) => ({ src, alt, category }));
 
 // Include images in each category folder, excluding the separate highlights.
 const catalogueModules = import.meta.glob("./optimized/**/*.webp", {
@@ -25,7 +29,6 @@ const uploadedImages = uploadedPhotos.map(photo => ({
   src: catalogueModules[photo.path],
   alt: photo.title,
 }));
-const uploadedPaths = new Set(uploadedPhotos.map(photo => photo.path));
 const highlights = [
   ...baseHighlights,
   ...uploadedImages.filter(photo => photo.featured),

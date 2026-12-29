@@ -22,7 +22,7 @@ The current Vercel deployment was uploaded directly from the CLI. For automatic 
 
 The Vercel Function keeps the GitHub token server-side and uses an HTTP-only, secure session cookie. Do not expose the token in frontend build variables or commit secrets to the repository.
 
-The dashboard accepts JPG, JPEG, PNG, and WebP source images up to 15 MB each, optimizes them to WebP in the browser, and publishes up to 10 photos sequentially. Each optimized photo is sent in its own request to stay within Vercel's default request-body limit. Admins can drop photos into Highlights, Close-ups, Group photos, and Regular photos sections. New photo details are stored in `src/assets/portfolio.json`; optimized images are added under `src/assets/optimized/`. The dashboard history displays optimized WebP photos grouped by those sections. GitHub Pages publishes new photos on the next site build.
+The dashboard accepts JPG, JPEG, PNG, and WebP source images up to 15 MB each, optimizes them to WebP in the browser, and publishes up to 10 photos sequentially. Each optimized photo is sent in its own request to stay within Vercel's default request-body limit. Admins can drop photos into Highlights, Close-ups, Group photos, and Regular photos sections. New photo details are stored in `src/assets/portfolio.json`; optimized images are added under `src/assets/optimized/`. The dashboard history displays optimized WebP photos grouped by those sections, where admins can update photo details or remove a photo from the catalogue. Removing a photo keeps any original JPEG source in the repository. GitHub Pages publishes photo changes on the next site build.
 
 ### Test locally
 

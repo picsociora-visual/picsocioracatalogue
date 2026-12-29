@@ -161,6 +161,10 @@ function AdminDashboard() {
   const [uploadMessage, setUploadMessage] = useState('');
   const [publishError, setPublishError] = useState('');
   const [notice, setNotice] = useState('');
+  const [editingPhoto, setEditingPhoto] = useState(null);
+  const [photoActionPath, setPhotoActionPath] = useState('');
+  const [photoActionError, setPhotoActionError] = useState('');
+  const [photoActionNotice, setPhotoActionNotice] = useState('');
   const fileInput = useRef(null);
   const fileInputSection = useRef(uploadSections[3]);
   const objectUrls = useRef(new Set());
@@ -329,6 +333,62 @@ function AdminDashboard() {
       setUploadMessage('');
     } finally {
       setPublishing(false);
+    }
+  };
+
+  const handleUpdatePhoto = async event => {
+    event.preventDefault();
+    const section = uploadSections.find(item => item.value === editingPhoto.section);
+    if (!section) {
+      setPhotoActionError('Choose a valid photo section and try again.');
+      return;
+    }
+
+    setPhotoActionPath(editingPhoto.path);
+    setPhotoActionError('');
+    setPhotoActionNotice('');
+    try {
+      const result = await request('/admin/update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          path: editingPhoto.path,
+          title: editingPhoto.title.trim(),
+          description: editingPhoto.description.trim(),
+          category: section.category,
+          date: editingPhoto.date,
+          location: editingPhoto.location.trim(),
+          featured: section.featured,
+        }),
+      });
+      setEditingPhoto(null);
+      setPhotoActionNotice(result.message || 'Photo updated.');
+      await refreshOverview();
+    } catch (error) {
+      setPhotoActionError(error.message);
+    } finally {
+      setPhotoActionPath('');
+    }
+  };
+
+  const handleDeletePhoto = async photo => {
+    if (!window.confirm(`Remove "${photo.title}" from the catalogue?`)) return;
+
+    setPhotoActionPath(photo.path);
+    setPhotoActionError('');
+    setPhotoActionNotice('');
+    try {
+      const result = await request('/admin/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: photo.path }),
+      });
+      setPhotoActionNotice(result.message || 'Photo deleted from the catalogue.');
+      await refreshOverview();
+    } catch (error) {
+      setPhotoActionError(error.message);
+    } finally {
+      setPhotoActionPath('');
     }
   };
 
@@ -563,7 +623,7 @@ function AdminDashboard() {
                 )}
                 <div className="mt-6 flex flex-col gap-3 border-t border-neutral-300 pt-5 sm:flex-row sm:items-center sm:justify-between">
                   <p className="max-w-md text-xs leading-5 text-neutral-600">Photos are resized and optimized before they are added to your catalogue.</p>
-                  <button className="min-h-12 shrink-0 rounded-md bg-neutral-950 px-6 text-sm font-medium text-white transition-colors hover:bg-neutral-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50" disabled={!canPublish || publishing} type="submit">
+                  <button className="min-h-12 shrink-0 rounded-md bg-neutral-950 px-6 text-sm font-medium text-white transition-colors hover:bg-neutral-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50" disabled={!canPublish || publishing || Boolean(photoActionPath)} type="submit">
                     {publishing ? 'Publishing…' : publishError ? 'Try again' : `Publish${drafts.length > 1 ? ` ${drafts.length} photos` : ''}`}
                   </button>
                 </div>
@@ -578,10 +638,12 @@ function AdminDashboard() {
           <aside aria-labelledby="history-heading">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-xl font-medium tracking-tight" id="history-heading">Upload history</h2>
-              <button aria-label="Refresh upload history" className="text-sm text-neutral-600 underline decoration-neutral-400 underline-offset-4 hover:text-neutral-950" disabled={dashboardLoading} onClick={refreshOverview} type="button">
+              <button aria-label="Refresh upload history" className="text-sm text-neutral-600 underline decoration-neutral-400 underline-offset-4 hover:text-neutral-950" disabled={dashboardLoading || publishing || Boolean(photoActionPath)} onClick={refreshOverview} type="button">
                 Refresh
               </button>
             </div>
+            {photoActionError && !editingPhoto && <p className="mt-4 text-sm leading-6 text-red-800" role="alert">{photoActionError}</p>}
+            {photoActionNotice && <p className="mt-4 text-sm leading-6 text-green-900" role="status">{photoActionNotice}</p>}
             {dashboardLoading && !overview ? (
               <p className="mt-5 text-sm text-neutral-600" role="status">Loading your catalogue…</p>
             ) : assetPhotos.length ? (
@@ -608,6 +670,30 @@ function AdminDashboard() {
                               Published {new Date(photo.publishedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
                             </p>
                           )}
+                          <div className="mt-2 flex gap-3">
+                            <button
+                              aria-label={`Edit ${photo.title}`}
+                              className="text-xs text-neutral-600 underline decoration-neutral-400 underline-offset-4 hover:text-neutral-950 disabled:opacity-50"
+                              disabled={publishing || Boolean(photoActionPath)}
+                              onClick={() => {
+                                setPhotoActionError('');
+                                setPhotoActionNotice('');
+                                setEditingPhoto({ ...photo });
+                              }}
+                              type="button"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              aria-label={`Delete ${photo.title}`}
+                              className="text-xs text-red-800 underline decoration-red-300 underline-offset-4 hover:text-red-950 disabled:opacity-50"
+                              disabled={publishing || Boolean(photoActionPath)}
+                              onClick={() => handleDeletePhoto(photo)}
+                              type="button"
+                            >
+                              {photoActionPath === photo.path ? 'Deleting…' : 'Delete'}
+                            </button>
+                          </div>
                         </li>
                       ))}
                     </ul>
@@ -621,6 +707,82 @@ function AdminDashboard() {
             )}
           </aside>
         </div>
+        {editingPhoto && (
+          <div className="fixed inset-0 z-50 grid place-items-center bg-neutral-950/50 p-4">
+            <section
+              aria-labelledby="edit-photo-heading"
+              aria-modal="true"
+              className="max-h-[90svh] w-full max-w-xl overflow-y-auto rounded-lg bg-paper p-5 shadow-xl sm:p-7"
+              role="dialog"
+            >
+              <h2 className="text-xl font-medium tracking-tight" id="edit-photo-heading">Update photo</h2>
+              <p className="mt-1 truncate text-sm text-neutral-600">{editingPhoto.title}</p>
+              <form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={handleUpdatePhoto}>
+                <Field label="Title">
+                  <input
+                    className="min-h-11 rounded-md border border-neutral-300 bg-white px-3 text-sm text-neutral-950 outline-none focus:border-neutral-800 focus:ring-2 focus:ring-neutral-800/15"
+                    maxLength="120"
+                    onChange={event => setEditingPhoto(current => ({ ...current, title: event.target.value }))}
+                    required
+                    value={editingPhoto.title}
+                  />
+                </Field>
+                <Field label="Section">
+                  <select
+                    className="min-h-11 rounded-md border border-neutral-300 bg-white px-3 text-sm text-neutral-950 outline-none focus:border-neutral-800 focus:ring-2 focus:ring-neutral-800/15"
+                    onChange={event => setEditingPhoto(current => ({ ...current, section: event.target.value }))}
+                    value={editingPhoto.section}
+                  >
+                    {uploadSections.map(section => <option key={section.value} value={section.value}>{section.label}</option>)}
+                  </select>
+                </Field>
+                <Field label="Photography date" hint="Leave blank if unknown">
+                  <input
+                    className="min-h-11 rounded-md border border-neutral-300 bg-white px-3 text-sm text-neutral-950 outline-none focus:border-neutral-800 focus:ring-2 focus:ring-neutral-800/15"
+                    onChange={event => setEditingPhoto(current => ({ ...current, date: event.target.value }))}
+                    type="date"
+                    value={editingPhoto.date}
+                  />
+                </Field>
+                <Field label="Location" hint="Optional">
+                  <input
+                    className="min-h-11 rounded-md border border-neutral-300 bg-white px-3 text-sm text-neutral-950 outline-none focus:border-neutral-800 focus:ring-2 focus:ring-neutral-800/15"
+                    maxLength="100"
+                    onChange={event => setEditingPhoto(current => ({ ...current, location: event.target.value }))}
+                    value={editingPhoto.location}
+                  />
+                </Field>
+                <Field label="Photo description" hint="Optional">
+                  <textarea
+                    className="min-h-20 resize-y rounded-md border border-neutral-300 bg-white px-3 py-2.5 text-sm text-neutral-950 outline-none focus:border-neutral-800 focus:ring-2 focus:ring-neutral-800/15 sm:col-span-2"
+                    maxLength="500"
+                    onChange={event => setEditingPhoto(current => ({ ...current, description: event.target.value }))}
+                    rows="3"
+                    value={editingPhoto.description}
+                  />
+                </Field>
+                {photoActionError && <p className="text-sm leading-6 text-red-800 sm:col-span-2" role="alert">{photoActionError}</p>}
+                <div className="flex justify-end gap-3 border-t border-neutral-300 pt-4 sm:col-span-2">
+                  <button
+                    className="min-h-11 rounded-md border border-neutral-300 px-4 text-sm text-neutral-700 hover:bg-white disabled:opacity-50"
+                    disabled={Boolean(photoActionPath)}
+                    onClick={() => setEditingPhoto(null)}
+                    type="button"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    className="min-h-11 rounded-md bg-neutral-950 px-5 text-sm font-medium text-white hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    disabled={Boolean(photoActionPath)}
+                    type="submit"
+                  >
+                    {photoActionPath === editingPhoto.path ? 'Saving…' : 'Save changes'}
+                  </button>
+                </div>
+              </form>
+            </section>
+          </div>
+        )}
       </main>
     </div>
   );
