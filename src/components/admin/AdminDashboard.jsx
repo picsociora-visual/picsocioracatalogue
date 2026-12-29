@@ -385,7 +385,11 @@ function AdminDashboard() {
     );
   }
 
-  const history = overview?.recentUploads ?? [];
+  const assetPhotos = overview?.assetPhotos ?? [];
+  const photosBySection = uploadSections.map(section => ({
+    ...section,
+    photos: assetPhotos.filter(photo => photo.section === section.value),
+  }));
 
   return (
     <div className="min-h-svh bg-paper text-neutral-950">
@@ -580,21 +584,36 @@ function AdminDashboard() {
             </div>
             {dashboardLoading && !overview ? (
               <p className="mt-5 text-sm text-neutral-600" role="status">Loading your catalogue…</p>
-            ) : history.length ? (
-              <ul className="mt-5 grid gap-4">
-                {history.slice(0, 6).map(item => (
-                  <li className="flex gap-3 border-t border-neutral-300 pt-4" key={item.slug}>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">{item.title}</p>
-                      <p className="mt-1 text-xs text-neutral-600">{item.location || categories.find(category => category.value === item.category)?.label || 'Photography'}</p>
-                      <p className="mt-2 text-xs text-neutral-500">
-                        Published {new Date(item.publishedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
-                      </p>
+            ) : assetPhotos.length ? (
+              <div className="mt-5 max-h-[70svh] space-y-6 overflow-y-auto pr-1">
+                {photosBySection.filter(section => section.photos.length > 0).map(section => (
+                  <section aria-label={`${section.label} photos`} key={section.value}>
+                    <div className="flex items-center justify-between gap-3 border-t border-neutral-300 pt-3">
+                      <h3 className="text-sm font-medium">{section.label}</h3>
+                      <span className="text-xs text-neutral-500">{section.photos.length}</span>
                     </div>
-                    <span className="shrink-0 self-start rounded-sm bg-white px-2 py-1 text-xs text-neutral-700">Published</span>
-                  </li>
+                    <ul className="mt-3 grid grid-cols-2 gap-3">
+                      {section.photos.map(photo => (
+                        <li className="min-w-0" key={photo.path}>
+                          <img
+                            alt={photo.title}
+                            className="aspect-[4/3] w-full rounded-md bg-neutral-200 object-cover"
+                            loading="lazy"
+                            src={photo.src}
+                          />
+                          <p className="mt-1 truncate text-xs font-medium">{photo.title}</p>
+                          {photo.location && <p className="truncate text-xs text-neutral-500">{photo.location}</p>}
+                          {photo.publishedAt && (
+                            <p className="mt-1 text-xs text-neutral-500">
+                              Published {new Date(photo.publishedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
+                            </p>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
                 ))}
-              </ul>
+              </div>
             ) : (
               <p className="mt-5 border-t border-neutral-300 pt-4 text-sm leading-6 text-neutral-600">
                 Your published photos will appear here.

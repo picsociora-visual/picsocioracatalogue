@@ -344,12 +344,38 @@ async function handleOverview(env) {
   const totalPhotographs = state.tree.filter(
     item => item.type === 'blob' && /^src\/assets\/optimized\/.+\.webp$/i.test(item.path)
   ).length;
+  const uploadedPhotos = new Map(state.portfolio.map(photo => [photo.path, photo]));
+  const branchPath = state.branch.split('/').map(encodeURIComponent).join('/');
+  const assetPhotos = state.tree
+    .filter(item => item.type === 'blob' && /^src\/assets\/optimized\/(reg|group|closeup)\/.+\.webp$/i.test(item.path))
+    .sort((left, right) => left.path.localeCompare(right.path))
+    .map(item => {
+      const match = item.path.match(/^src\/assets\/optimized\/(reg|group|closeup)\/(.+\.webp)$/i);
+      const category = match[1].toLowerCase();
+      const relativePath = match[2];
+      const assetPath = `./optimized/${category}/${relativePath}`;
+      const photo = uploadedPhotos.get(assetPath);
+      const filename = relativePath.split('/').pop();
+      const section = photo?.featured || (category === 'reg' && relativePath.toLowerCase().startsWith('highlight/'))
+        ? 'highlight'
+        : category;
+      const rawPath = item.path.split('/').map(encodeURIComponent).join('/');
+
+      return {
+        path: item.path,
+        section,
+        title: photo?.title || filename.replace(/\.webp$/i, '').replace(/[-_]+/g, ' '),
+        location: photo?.location || '',
+        publishedAt: photo?.publishedAt || null,
+        src: `https://raw.githubusercontent.com/${encodeURIComponent(env.GITHUB_OWNER)}/${encodeURIComponent(env.GITHUB_REPO)}/${branchPath}/${rawPath}`,
+      };
+    });
   const recentUploads = [...state.portfolio]
     .filter(item => typeof item.publishedAt === 'string')
     .sort((left, right) => right.publishedAt.localeCompare(left.publishedAt))
     .slice(0, 6)
     .map(({ title, category, location, slug, publishedAt }) => ({ title, category, location, slug, publishedAt }));
-  return jsonResponse({ totalPhotographs, totalUploads: state.portfolio.length, recentUploads });
+  return jsonResponse({ totalPhotographs, totalUploads: state.portfolio.length, recentUploads, assetPhotos });
 }
 
 async function handlePublish(request, env) {
