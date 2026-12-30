@@ -53,5 +53,16 @@
     "featured": true,
     "path": "./optimized/reg/psc03008.webp",
     "publishedAt": "2026-12-30T07:42:34.837Z"
+  },
+  {
+    "title": "PSC03179",
+    "description": "",
+    "category": "reg",
+    "date": "2026-12-30",
+    "location": "",
+    "slug": "psc03179",
+    "featured": true,
+    "path": "./optimized/reg/psc03179.webp",
+    "publishedAt": "2026-12-30T07:45:47.032Z"
   }
 ]
