@@ -42,5 +42,16 @@
     "featured": true,
     "path": "./optimized/reg/psc00345.webp",
     "publishedAt": "2026-12-30T07:42:07.326Z"
+  },
+  {
+    "title": "PSC03008",
+    "description": "",
+    "category": "reg",
+    "date": "2026-12-30",
+    "location": "",
+    "slug": "psc03008",
+    "featured": true,
+    "path": "./optimized/reg/psc03008.webp",
+    "publishedAt": "2026-12-30T07:42:34.837Z"
   }
 ]
