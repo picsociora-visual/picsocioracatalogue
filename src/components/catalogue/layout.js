@@ -6,15 +6,15 @@
 // speed: how far (px) the photo drifts against the scroll while on screen. Mixing
 // values makes neighbours move at different rates, for depth.
 export const DESKTOP_LAYOUT = [
-  { column: 1, shift: 'md:mt-0', aspect: 'aspect-[4/5]', speed: 30 },
-  { column: 5, shift: 'md:mt-0', aspect: 'aspect-square', speed: -20 },
-  { column: 9, shift: 'md:mt-28', aspect: 'aspect-[3/2]', speed: 60 },
-  { column: 2, shift: 'md:-mt-6', aspect: 'aspect-[3/4]', speed: -40 },
-  { column: 7, shift: 'md:mt-36', aspect: 'aspect-[4/5]', speed: 45 },
-  { column: 10, shift: 'md:mt-10', aspect: 'aspect-square', speed: 15 },
-  { column: 1, shift: 'md:mt-16', aspect: 'aspect-square', speed: -30 },
-  { column: 4, shift: 'md:mt-0', aspect: 'aspect-[3/2]', speed: 25 },
-  { column: 10, shift: 'md:mt-44', aspect: 'aspect-[2/3]', speed: 70 },
+  { column: 1, shift: 'md:mt-0', speed: 30 },
+  { column: 5, shift: 'md:mt-0', speed: -20 },
+  { column: 9, shift: 'md:mt-28', speed: 60 },
+  { column: 2, shift: 'md:-mt-6', speed: -40 },
+  { column: 7, shift: 'md:mt-36', speed: 45 },
+  { column: 10, shift: 'md:mt-10', speed: 15 },
+  { column: 1, shift: 'md:mt-16', speed: -30 },
+  { column: 4, shift: 'md:mt-0', speed: 25 },
+  { column: 10, shift: 'md:mt-44', speed: 70 },
 ];
 
 const DESKTOP_START_CLASSES = [
