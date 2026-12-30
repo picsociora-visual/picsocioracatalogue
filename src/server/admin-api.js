@@ -458,7 +458,38 @@ async function handleUpdatePhoto(request, env) {
   requireSameOrigin(request);
   rateLimit(request, 'update', 20, 60);
   requireGitHubConfiguration(env);
-  const body = await readJsonObject(request, 'The photo details are too large.', 'Photo details could not be read.');
+  let body;
+  let replacementBytes = null;
+  if (request.headers.get('Content-Type')?.toLowerCase().startsWith('multipart/form-data')) {
+    const contentLength = Number(request.headers.get('Content-Length') || 0);
+    if (contentLength > MAX_REQUEST_BYTES) {
+      throw new ApiError(413, 'The replacement photo is too large.');
+    }
+
+    let formData;
+    try {
+      formData = await request.formData();
+    } catch {
+      throw new ApiError(400, 'The replacement photo could not be read. Choose it again and retry.');
+    }
+    try {
+      body = JSON.parse(formData.get('details'));
+    } catch {
+      throw new ApiError(400, 'Photo details could not be read.');
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      throw new ApiError(400, 'Photo details could not be read.');
+    }
+
+    const file = formData.get('photo');
+    if (!file || typeof file.arrayBuffer !== 'function' || file.size > MAX_IMAGE_BYTES || file.size < 16) {
+      throw new ApiError(413, 'The replacement photo must be smaller than 4 MB.');
+    }
+    replacementBytes = new Uint8Array(await file.arrayBuffer());
+    ensureWebP(replacementBytes);
+  } else {
+    body = await readJsonObject(request, 'The photo details are too large.', 'Photo details could not be read.');
+  }
   if (!isOptimizedPhotoPath(body.path)) {
     throw new ApiError(400, 'Choose a photo from the catalogue to update.');
   }
@@ -514,8 +545,19 @@ async function handleUpdatePhoto(request, env) {
     ? state.portfolio.map(photo => photo.path === currentManifestPath ? updatedPhoto : photo)
     : [...state.portfolio, updatedPhoto];
   const treeEntries = [];
+  let replacementSha;
+  if (replacementBytes) {
+    const blob = await githubRequest(env, repositoryPath(env, '/git/blobs'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: bytesToBase64(replacementBytes), encoding: 'base64' }),
+    });
+    replacementSha = blob.sha;
+  }
+  if (nextPath !== body.path || replacementSha) {
+    treeEntries.push({ path: nextPath, mode: '100644', type: 'blob', sha: replacementSha || photoFile.sha });
+  }
   if (nextPath !== body.path) {
-    treeEntries.push({ path: nextPath, mode: '100644', type: 'blob', sha: photoFile.sha });
     treeEntries.push({ path: body.path, mode: '100644', type: 'blob', sha: null });
   }
   const portfolioBlob = await githubRequest(env, repositoryPath(env, '/git/blobs'), {

@@ -166,6 +166,7 @@ function AdminDashboard() {
   const [photoActionError, setPhotoActionError] = useState('');
   const [photoActionNotice, setPhotoActionNotice] = useState('');
   const fileInput = useRef(null);
+  const editImageInput = useRef(null);
   const fileInputSection = useRef(uploadSections[3]);
   const objectUrls = useRef(new Set());
 
@@ -348,19 +349,34 @@ function AdminDashboard() {
     setPhotoActionError('');
     setPhotoActionNotice('');
     try {
-      const result = await request('/admin/update', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          path: editingPhoto.path,
-          title: editingPhoto.title.trim(),
-          description: editingPhoto.description.trim(),
-          category: section.category,
-          date: editingPhoto.date,
-          location: editingPhoto.location.trim(),
-          featured: section.featured,
-        }),
-      });
+      const details = {
+        path: editingPhoto.path,
+        title: editingPhoto.title.trim(),
+        description: editingPhoto.description.trim(),
+        category: section.category,
+        date: editingPhoto.date,
+        location: editingPhoto.location.trim(),
+        featured: section.featured,
+      };
+      let options;
+      if (editingPhoto.replacementFile) {
+        const replacement = await optimizePhoto(editingPhoto.replacementFile);
+        const formData = new FormData();
+        formData.append('details', JSON.stringify(details));
+        formData.append('photo', replacement, 'replacement.webp');
+        options = { method: 'POST', body: formData };
+      } else {
+        options = {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(details),
+        };
+      }
+      const result = await request('/admin/update', options);
+      if (editingPhoto.replacementPreview) {
+        URL.revokeObjectURL(editingPhoto.replacementPreview);
+        objectUrls.current.delete(editingPhoto.replacementPreview);
+      }
       setEditingPhoto(null);
       setPhotoActionNotice(result.message || 'Photo updated.');
       await refreshOverview();
@@ -390,6 +406,15 @@ function AdminDashboard() {
     } finally {
       setPhotoActionPath('');
     }
+  };
+
+  const closePhotoEditor = () => {
+    if (editingPhoto?.replacementPreview) {
+      URL.revokeObjectURL(editingPhoto.replacementPreview);
+      objectUrls.current.delete(editingPhoto.replacementPreview);
+    }
+    setEditingPhoto(null);
+    setPhotoActionError('');
   };
 
   const canPublish =
@@ -678,7 +703,7 @@ function AdminDashboard() {
                               onClick={() => {
                                 setPhotoActionError('');
                                 setPhotoActionNotice('');
-                                setEditingPhoto({ ...photo });
+                                setEditingPhoto({ ...photo, replacementFile: null, replacementPreview: '' });
                               }}
                               type="button"
                             >
@@ -718,6 +743,53 @@ function AdminDashboard() {
               <h2 className="text-xl font-medium tracking-tight" id="edit-photo-heading">Update photo</h2>
               <p className="mt-1 truncate text-sm text-neutral-600">{editingPhoto.title}</p>
               <form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={handleUpdatePhoto}>
+                <div className="grid gap-3 sm:col-span-2 sm:grid-cols-[112px_minmax(0,1fr)] sm:items-center">
+                  <img
+                    alt={`Preview of ${editingPhoto.title}`}
+                    className="aspect-[4/5] w-28 rounded-md bg-neutral-200 object-cover"
+                    src={editingPhoto.replacementPreview || editingPhoto.src}
+                  />
+                  <div className="grid justify-items-start gap-2">
+                    <p className="text-sm font-medium text-neutral-700">Photo image</p>
+                    <button
+                      className="min-h-10 rounded-md border border-neutral-300 bg-white px-4 text-sm text-neutral-800 hover:border-neutral-500 disabled:opacity-50"
+                      disabled={Boolean(photoActionPath)}
+                      onClick={() => editImageInput.current?.click()}
+                      type="button"
+                    >
+                      {editingPhoto.replacementFile ? 'Choose a different image' : 'Change image'}
+                    </button>
+                    <input
+                      accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                      className="sr-only"
+                      onChange={event => {
+                        const [file] = event.target.files || [];
+                        event.target.value = '';
+                        if (!file) return;
+                        const problem = validateSourceFile(file);
+                        if (problem) {
+                          setPhotoActionError(problem);
+                          return;
+                        }
+                        if (editingPhoto.replacementPreview) {
+                          URL.revokeObjectURL(editingPhoto.replacementPreview);
+                          objectUrls.current.delete(editingPhoto.replacementPreview);
+                        }
+                        const replacementPreview = URL.createObjectURL(file);
+                        objectUrls.current.add(replacementPreview);
+                        setEditingPhoto(current => ({
+                          ...current,
+                          replacementFile: file,
+                          replacementPreview,
+                        }));
+                        setPhotoActionError('');
+                      }}
+                      ref={editImageInput}
+                      type="file"
+                    />
+                    <p className="text-xs leading-relaxed text-neutral-500">Choose a JPG, PNG, or WebP image under 15 MB. It will be optimized before saving.</p>
+                  </div>
+                </div>
                 <Field label="Title">
                   <input
                     className="min-h-11 rounded-md border border-neutral-300 bg-white px-3 text-sm text-neutral-950 outline-none focus:border-neutral-800 focus:ring-2 focus:ring-neutral-800/15"
@@ -766,7 +838,7 @@ function AdminDashboard() {
                   <button
                     className="min-h-11 rounded-md border border-neutral-300 px-4 text-sm text-neutral-700 hover:bg-white disabled:opacity-50"
                     disabled={Boolean(photoActionPath)}
-                    onClick={() => setEditingPhoto(null)}
+                    onClick={closePhotoEditor}
                     type="button"
                   >
                     Cancel
